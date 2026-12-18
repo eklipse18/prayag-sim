@@ -1,0 +1,32 @@
+{
+  "schema": "prayag.synthetic_hotfire/1",
+  "engines": [
+    {
+      "engine_key": "engine_250N_validated",
+      "source_engine_config": "data/engines/engine_250N_validated.json",
+      "sweep_csv": "data/hotfire/engine_250N_validated_sweep_SYNTHETIC.csv",
+      "steps_csv": "data/hotfire/engine_250N_validated_steps_SYNTHETIC.csv",
+      "mdot_channel_included": false,
+      "propellant_mass_channel_included": true,
+      "synthetic": true
+    },
+    {
+      "engine_key": "engine_300N_throttleable",
+      "source_engine_config": "data/engines/engine_300N_throttleable.json",
+      "sweep_csv": "data/hotfire/engine_300N_throttleable_sweep_SYNTHETIC.csv",
+      "steps_csv": "data/hotfire/engine_300N_throttleable_steps_SYNTHETIC.csv",
+      "mdot_channel_included": false,
+      "propellant_mass_channel_included": false,
+      "synthetic": true
+    },
+    {
+      "engine_key": "engine_2500N_prayag",
+      "source_engine_config": "data/engines/engine_2500N_prayag.json",
+      "sweep_csv": "data/hotfire/engine_2500N_prayag_sweep_SYNTHETIC.csv",
+      "steps_csv": "data/hotfire/engine_2500N_prayag_steps_SYNTHETIC.csv",
+      "mdot_channel_included": true,
+      "propellant_mass_channel_included": false,
+      "synthetic": true
+    }
+  ]
+}

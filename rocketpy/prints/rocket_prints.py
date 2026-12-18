@@ -35,7 +35,12 @@ class _RocketPrints:
         print("\nInertia Details\n")
         print(f"Rocket Mass: {self.rocket.mass:.3f} kg (without motor)")
         print(f"Rocket Dry Mass: {self.rocket.dry_mass:.3f} kg (with unloaded motor)")
-        print(f"Rocket Loaded Mass: {self.rocket.total_mass(0):.3f} kg")
+        loaded_mass = (
+            self.rocket.total_mass_at(0.0)
+            if getattr(self.rocket, "is_throttleable", False)
+            else self.rocket.total_mass(0)
+        )
+        print(f"Rocket Loaded Mass: {loaded_mass:.3f} kg")
         print(f"Rocket Structural Mass Ratio: {self.rocket.structural_mass_ratio:.3f}")
         print(
             f"Rocket Inertia (with unloaded motor) 11: {self.rocket.dry_I_11:.3f} kg*m2"
@@ -80,16 +85,17 @@ class _RocketPrints:
             self.rocket.center_of_dry_mass_position - self.rocket.nozzle_position
         )
         print(f"Rocket Center of Dry Mass - Nozzle Exit: {distance:.3f} m")
-        distance = abs(
-            self.rocket.center_of_propellant_position(0)
-            - self.rocket.center_of_dry_mass_position
-        )
+        if getattr(self.rocket, "is_throttleable", False):
+            propellant_position = self.rocket.center_of_propellant_position
+            center_of_mass = self.rocket.center_of_mass_at(0.0)
+        else:
+            propellant_position = self.rocket.center_of_propellant_position(0)
+            center_of_mass = self.rocket.center_of_mass(0)
+        distance = abs(propellant_position - self.rocket.center_of_dry_mass_position)
         print(
             f"Rocket Center of Dry Mass - Center of Propellant Mass: {distance:.3f} m"
         )
-        distance = abs(
-            self.rocket.center_of_mass(0) - self.rocket.center_of_dry_mass_position
-        )
+        distance = abs(center_of_mass - self.rocket.center_of_dry_mass_position)
         print(
             f"Rocket Center of Mass - Rocket Loaded Center of Mass: {distance:.3f} m\n"
         )
@@ -121,9 +127,14 @@ class _RocketPrints:
                 f"{position.z - self.rocket._csys * cpz:.3f} m"
             )
         print("\nStability\n")
-        print(
-            f"Center of Mass position (time=0): {self.rocket.center_of_mass(0):.3f} m"
+        throttleable = getattr(self.rocket, "is_throttleable", False)
+        center_of_mass = (
+            self.rocket.center_of_mass_at(0.0)
+            if throttleable
+            else self.rocket.center_of_mass(0)
         )
+        burn_out_time = 0.0 if throttleable else self.rocket.motor.burn_out_time
+        print(f"Center of Mass position (time=0): {center_of_mass:.3f} m")
         print(
             f"Center of Pressure position (time=0): {self.rocket.cp_position(0):.3f} m"
         )
@@ -133,11 +144,11 @@ class _RocketPrints:
         )
         print(
             f"Final Static Margin (mach=0, time=burn_out): "
-            f"{self.rocket.static_margin(self.rocket.motor.burn_out_time):.3f} c"
+            f"{self.rocket.static_margin(burn_out_time):.3f} c"
         )
         print(
             f"Rocket Center of Mass (time=0) - Center of Pressure (mach=0): "
-            f"{abs(self.rocket.center_of_mass(0) - self.rocket.cp_position(0)):.3f} m\n"
+            f"{abs(center_of_mass - self.rocket.cp_position(0)):.3f} m\n"
         )
 
     def parachute_data(self):

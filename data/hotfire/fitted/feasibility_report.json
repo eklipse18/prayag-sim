@@ -1,0 +1,78 @@
+{
+  "configured": [
+    {
+      "engine": "250 N validated engine (placeholder)",
+      "feasible": true,
+      "can_throttle_below_weight": true,
+      "can_support_weight": true,
+      "landing_mass_kg": 10.0,
+      "weight_N": 98.06649999999999,
+      "min_throttle_thrust_N": 50.03985947999999,
+      "max_throttle_thrust_N": 249.98367682,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 5.1026456006893275,
+      "max_hover_mass_kg": 25.491240823318872,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Feasible: weight 98.1 N lies within throttle range [50.0, 250.0] N at 101325 Pa.",
+      "vehicle": "250 N validated engine test vehicle (placeholder)",
+      "vehicle_config": "/home/vivaan/workingfolder/projects/prayag_aerospace/prayag-sim/data/vehicles/vehicle_250N_validated.json"
+    },
+    {
+      "engine": "300 N throttleable engine (placeholder)",
+      "feasible": true,
+      "can_throttle_below_weight": true,
+      "can_support_weight": true,
+      "landing_mass_kg": 8.0,
+      "weight_N": 78.4532,
+      "min_throttle_thrust_N": 19.524267040000005,
+      "max_throttle_thrust_N": 300.01559573,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 1.990921164719859,
+      "max_hover_mass_kg": 30.593076711211268,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Feasible: weight 78.5 N lies within throttle range [19.5, 300.0] N at 101325 Pa.",
+      "vehicle": "100 m hop demonstrator (placeholder)",
+      "vehicle_config": "/home/vivaan/workingfolder/projects/prayag_aerospace/prayag-sim/data/vehicles/vehicle_300N_hop_100m.json"
+    },
+    {
+      "engine": "2.5 kN Prayag landing engine (placeholder)",
+      "feasible": true,
+      "can_throttle_below_weight": true,
+      "can_support_weight": true,
+      "landing_mass_kg": 95.0,
+      "weight_N": 931.6317499999999,
+      "min_throttle_thrust_N": 338.43153442000005,
+      "max_throttle_thrust_N": 2500.3831209699997,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 34.510412263107185,
+      "max_hover_mass_kg": 254.96812071094612,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Feasible: weight 931.6 N lies within throttle range [338.4, 2500.4] N at 101325 Pa.",
+      "vehicle": "40 km sounding vehicle (placeholder)",
+      "vehicle_config": "/home/vivaan/workingfolder/projects/prayag_aerospace/prayag-sim/data/vehicles/vehicle_2500N_sounding_40km.json"
+    }
+  ],
+  "extra_checks": [
+    {
+      "engine": "2.5 kN Prayag landing engine (placeholder)",
+      "feasible": false,
+      "can_throttle_below_weight": false,
+      "can_support_weight": true,
+      "landing_mass_kg": 25.0,
+      "weight_N": 245.16625,
+      "min_throttle_thrust_N": 338.43153442000005,
+      "max_throttle_thrust_N": 2500.3831209699997,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 34.510412263107185,
+      "max_hover_mass_kg": 254.96812071094612,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Infeasible: minimum throttle thrust 338.4 N exceeds landing weight 245.2 N; vehicle cannot throttle below its own weight (minimum hoverable mass is 34.5 kg).",
+      "vehicle": "40 km sounding vehicle (placeholder) (25 kg landing-mass check)",
+      "vehicle_config": "data/vehicles/vehicle_2500N_sounding_40km.json"
+    }
+  ]
+}

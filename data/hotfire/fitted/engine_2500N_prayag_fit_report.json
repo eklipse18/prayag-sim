@@ -1,0 +1,78 @@
+{
+  "engine": "2.5 kN Prayag landing engine (placeholder)",
+  "exit_area_m2": 0.002,
+  "reference_pressure_Pa": 101325.0,
+  "min_throttle": 0.2,
+  "max_throttle": 1.0,
+  "ignition_delay_s": 0.1,
+  "shutdown_delay_s": 0.06,
+  "steady_fraction": 0.5,
+  "steady_window_s": null,
+  "min_window_samples": 3,
+  "source_csv": "data/hotfire/engine_2500N_prayag_sweep_SYNTHETIC.csv",
+  "source_sha256": "bd4a92bf285ce7b9e84d0a13876667df63853b984b4e4822cced6581f2a8a54b",
+  "points": [
+    {
+      "throttle": 0.2,
+      "measured_thrust_ambient_N": 338.43153442000005,
+      "fitted_thrust_ambient_N": 338.43153442000005,
+      "residual_rms_N": 1.9940427310574718,
+      "residual_rms_relative": 0.0058920122041075116,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 541.08153442,
+      "vacuum_thrust_std_N": 2.004088349955514,
+      "mass_flow_rate_kg_s": 0.211995079,
+      "mdot_source": [
+        "measured"
+      ],
+      "isp_vacuum_s": 260.2652928519388,
+      "dwells": 1
+    },
+    {
+      "throttle": 0.5,
+      "measured_thrust_ambient_N": 1148.74716238,
+      "fitted_thrust_ambient_N": 1148.74716238,
+      "residual_rms_N": 2.19007253398788,
+      "residual_rms_relative": 0.0019064878727973863,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 1351.39716238,
+      "vacuum_thrust_std_N": 2.201105714818386,
+      "mass_flow_rate_kg_s": 0.5299857360000001,
+      "mdot_source": [
+        "measured"
+      ],
+      "isp_vacuum_s": 260.01484625828715,
+      "dwells": 1
+    },
+    {
+      "throttle": 1.0,
+      "measured_thrust_ambient_N": 2500.3831209699997,
+      "fitted_thrust_ambient_N": 2500.3831209699997,
+      "residual_rms_N": 2.1602781034018395,
+      "residual_rms_relative": 0.0008639788379965468,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 2703.03312097,
+      "vacuum_thrust_std_N": 2.171161185395299,
+      "mass_flow_rate_kg_s": 1.0599753930000002,
+      "mdot_source": [
+        "measured"
+      ],
+      "isp_vacuum_s": 260.0368570697035,
+      "dwells": 1
+    }
+  ],
+  "ignored_segments": [],
+  "output_map": "data/hotfire/fitted/engine_2500N_prayag_map.json",
+  "map_sha256": "4415d2e54a9292d2c0b508a923bb51d8e5e9388a69432693556ce73b52701897",
+  "provenance": "SYNTHETIC PLACEHOLDER DATA \u2014 not real hot-fire measurements. Derived from placeholder engine config and synthetic sweep CSV; replace with real hot-fire data.",
+  "synthetic_placeholder": true,
+  "residual_threshold": 0.03,
+  "max_residual_rms_N": 1.9940427310574718,
+  "max_residual_rms_relative": 0.0058920122041075116,
+  "fit_passed": true,
+  "plots": {
+    "thrust_vs_throttle": "data/hotfire/fitted/engine_2500N_prayag_thrust_vs_throttle.png",
+    "mdot_isp_vs_throttle": "data/hotfire/fitted/engine_2500N_prayag_mdot_isp_vs_throttle.png",
+    "measured_vs_fitted_trace": "data/hotfire/fitted/engine_2500N_prayag_measured_vs_fitted_trace.png"
+  }
+}

@@ -17,6 +17,7 @@ from rocketpy.exceptions import (
 from rocketpy.mathutils.function import Function
 from rocketpy.mathutils.vector_matrix import Matrix, Vector
 from rocketpy.motors.empty_motor import EmptyMotor
+from rocketpy.motors.throttleable_motor import ThrottleableMotor
 from rocketpy.plots.rocket_plots import _RocketPlots
 from rocketpy.prints.rocket_prints import _RocketPrints
 from rocketpy.rocket.aero_surface import (
@@ -728,6 +729,19 @@ class Rocket:
             the center of pressure and the center of mass, divided by the
             rocket's diameter.
         """
+        if self.is_throttleable:
+            # No flight profile is attached to a Rocket, so the rocket-level
+            # Function uses the initial loaded-mass estimate. Flight overrides
+            # this with the live (profile-aware) center of mass.
+            center_of_mass = self.center_of_mass_at(0.0)
+            self.stability_margin.set_source(
+                lambda mach, time: (
+                    (center_of_mass - self.cp_position.get_value_opt(mach))
+                    / (2 * self.radius)
+                    * self._csys
+                )
+            )
+            return self.stability_margin
         self.stability_margin.set_source(
             lambda mach, time: (
                 (
@@ -791,6 +805,20 @@ class Rocket:
             self._static_margin = Function(
                 lambda time: 0, inputs="Time (s)", outputs="Static Margin (c)"
             )
+        if self.is_throttleable:
+            # Phase 1 has no profile here; keep an initial-mass estimate for
+            # compatibility checks such as warn_if_unstable().
+            initial_margin = (
+                (self.center_of_mass_at(0.0) - self.cp_position.get_value_opt(0))
+                / (2 * self.radius)
+            ) * self._csys
+            self._static_margin.set_source(lambda time: initial_margin)
+            self._static_margin.set_inputs("Time (s)")
+            self._static_margin.set_outputs("Static Margin (c)")
+            self._static_margin.set_title("Static Margin")
+            self._static_margin.set_discrete(lower=0, upper=1, samples=2)
+            self._static_margin_dirty = False
+            return self._static_margin
         # Calculate static margin; fold _csys into the source so we do not
         # rebind a property when multiplying.
         self._static_margin.set_source(
@@ -1071,7 +1099,7 @@ class Rocket:
         self.com_to_cdm_function.set_title("Z Coordinate COM to CDM")
         return self.com_to_cdm_function
 
-    def get_inertia_tensor_at_time(self, t):
+    def get_inertia_tensor_at_time(self, t, profile=None):
         """Returns a Matrix representing the inertia tensor of the rocket with
         respect to the rocket's center of dry mass at a given time. It evaluates
         each inertia tensor component at the given time and returns a Matrix
@@ -1081,12 +1109,36 @@ class Rocket:
         ----------
         t : float
             Time at which the inertia tensor is to be evaluated.
+        profile : ThrottleProfile, optional
+            Realized throttle profile.  Required for throttleable motors when
+            ``t != 0``; ignored by legacy motors.
 
         Returns
         -------
         Matrix
             Inertia tensor of the rocket at time t.
         """
+        if self.is_throttleable:
+            motor = self.motor
+            mass = self._propellant_mass_for_live(t, profile)
+            prop_i = motor.propellant_inertia_for_mass(mass)
+            distance = (
+                self.center_of_propellant_position - self.center_of_dry_mass_position
+            )
+            shift = mass * distance**2
+            I_11 = self.dry_I_11 + prop_i[0] + shift
+            I_22 = self.dry_I_22 + prop_i[1] + shift
+            I_33 = self.dry_I_33 + prop_i[2]
+            I_12 = self.dry_I_12 + prop_i[3]
+            I_13 = self.dry_I_13 + prop_i[4]
+            I_23 = self.dry_I_23 + prop_i[5]
+            return Matrix(
+                [
+                    [I_11, I_12, I_13],
+                    [I_12, I_22, I_23],
+                    [I_13, I_23, I_33],
+                ]
+            )
         I_11 = self.I_11.get_value_opt(t)
         I_12 = self.I_12.get_value_opt(t)
         I_13 = self.I_13.get_value_opt(t)
@@ -1101,7 +1153,7 @@ class Rocket:
             ]
         )
 
-    def get_inertia_tensor_derivative_at_time(self, t):
+    def get_inertia_tensor_derivative_at_time(self, t, profile=None):
         """Returns a Matrix representing the time derivative of the inertia
         tensor of the rocket with respect to the rocket's center of dry mass at
         a given time. It evaluates each inertia tensor component's derivative at
@@ -1111,12 +1163,36 @@ class Rocket:
         ----------
         t : float
             Time at which the inertia tensor derivative is to be evaluated.
+        profile : ThrottleProfile, optional
+            Realized throttle profile.  Required for throttleable motors;
+            ignored by legacy motors.
 
         Returns
         -------
         Matrix
             Inertia tensor time derivative of the rocket at time t.
         """
+        if self.is_throttleable:
+            motor = self.motor
+            mass_flow = self._propellant_mass_flow_for_live(t, profile)
+            prop_i_dot = motor.propellant_inertia_derivative_for_mass_flow(mass_flow)
+            distance = (
+                self.center_of_propellant_position - self.center_of_dry_mass_position
+            )
+            shift_dot = -mass_flow * distance**2
+            I_11_dot = prop_i_dot[0] + shift_dot
+            I_22_dot = prop_i_dot[1] + shift_dot
+            I_33_dot = prop_i_dot[2]
+            I_12_dot = prop_i_dot[3]
+            I_13_dot = prop_i_dot[4]
+            I_23_dot = prop_i_dot[5]
+            return Matrix(
+                [
+                    [I_11_dot, I_12_dot, I_13_dot],
+                    [I_12_dot, I_22_dot, I_23_dot],
+                    [I_13_dot, I_23_dot, I_33_dot],
+                ]
+            )
         I_11_dot = self.I_11.differentiate_complex_step(t)
         I_12_dot = self.I_12.differentiate_complex_step(t)
         I_13_dot = self.I_13.differentiate_complex_step(t)
@@ -1130,6 +1206,132 @@ class Rocket:
                 [I_13_dot, I_23_dot, I_33_dot],
             ]
         )
+
+    # ------------------------------------------------------------------
+    # Live mass properties for throttleable motors (Phase 1)
+    # ------------------------------------------------------------------
+    @property
+    def is_throttleable(self):
+        """Whether this rocket's motor is a ``ThrottleableMotor``."""
+        return isinstance(getattr(self, "motor", None), ThrottleableMotor)
+
+    def _require_throttleable_profile(self, t, profile):
+        """Return the motor after validating the profile for live queries."""
+        motor = self.motor
+        if profile is None:
+            if abs(float(t)) <= 1e-12:
+                return motor
+            raise ValueError(
+                "A ThrottleProfile is required for throttleable rocket mass "
+                "properties at t != 0."
+            )
+        motor._validate_profile(profile)
+        return motor
+
+    def _propellant_mass_for_live(self, t, profile):
+        """Remaining total propellant mass for throttleable motors."""
+        motor = self._require_throttleable_profile(t, profile)
+        if profile is None:
+            return motor.propellant_initial_mass
+        return motor.propellant_mass_at(t, profile)
+
+    def _propellant_mass_flow_for_live(self, t, profile):
+        """Positive propellant mass flow rate for throttleable motors."""
+        motor = self._require_throttleable_profile(t, profile)
+        if profile is None:
+            return 0.0
+        return motor.mass_flow_at(t, profile)
+
+    def propellant_mass_at(self, t, profile=None):
+        """Remaining total propellant mass (usable + residual) at time ``t``."""
+        if self.is_throttleable:
+            return self._propellant_mass_for_live(t, profile)
+        return self.motor.propellant_mass.get_value_opt(t)
+
+    def total_mass_at(self, t, profile=None):
+        """Total vehicle mass in kg at time ``t``."""
+        if self.is_throttleable:
+            motor = self.motor
+            return (
+                self.mass + motor.dry_mass + self._propellant_mass_for_live(t, profile)
+            )
+        return self.total_mass.get_value_opt(t)
+
+    def total_mass_flow_rate_at(self, t, profile=None):
+        """Time derivative of total vehicle mass in kg/s at time ``t``.
+
+        Following RocketPy's legacy convention this is negative while
+        propellant is being consumed.
+        """
+        if self.is_throttleable:
+            return -self._propellant_mass_flow_for_live(t, profile)
+        return self.total_mass_flow_rate.get_value_opt(t)
+
+    def total_mass_derivative_at(self, t, profile=None):
+        """Alias for :meth:`total_mass_flow_rate_at` (signed dM/dt)."""
+        return self.total_mass_flow_rate_at(t, profile)
+
+    def total_mass_second_derivative_at(self, t, profile=None):
+        """Second time derivative of total mass within a constant segment."""
+        if self.is_throttleable:
+            self._require_throttleable_profile(t, profile)
+            return 0.0
+        return self.total_mass_flow_rate.differentiate_complex_step(t)
+
+    def center_of_mass_at(self, t, profile=None):
+        """Rocket center of mass in user coordinates at time ``t``."""
+        if not self.is_throttleable:
+            return self.center_of_mass.get_value_opt(t)
+        mass = self._propellant_mass_for_live(t, profile)
+        total = self.mass + self.motor.dry_mass + mass
+        return (
+            self.center_of_dry_mass_position * (total - mass)
+            + self.center_of_propellant_position * mass
+        ) / total
+
+    def com_to_cdm_at(self, t, profile=None):
+        """Body-frame z coordinate of CM relative to CDM, negated.
+
+        Matches RocketPy's legacy ``com_to_cdm_function`` sign convention:
+        Flight uses ``r_CM = [0, 0, -com_to_cdm]``.
+        """
+        if not self.is_throttleable:
+            return self.com_to_cdm_function.get_value_opt(t)
+        motor = self._require_throttleable_profile(t, profile)
+        mass = self._propellant_mass_for_live(t, profile)
+        total = self.mass + motor.dry_mass + mass
+        q = (
+            self.center_of_propellant_position - self.center_of_dry_mass_position
+        ) * self._csys
+        return -q * mass / total
+
+    def com_to_cdm_dot_at(self, t, profile=None):
+        """Time derivative of :meth:`com_to_cdm_at`."""
+        if not self.is_throttleable:
+            return self.com_to_cdm_function.differentiate_complex_step(t)
+        motor = self._require_throttleable_profile(t, profile)
+        mass = self._propellant_mass_for_live(t, profile)
+        mass_flow = self._propellant_mass_flow_for_live(t, profile)
+        dry_total = self.mass + motor.dry_mass
+        total = dry_total + mass
+        q = (
+            self.center_of_propellant_position - self.center_of_dry_mass_position
+        ) * self._csys
+        return q * dry_total * mass_flow / total**2
+
+    def com_to_cdm_ddot_at(self, t, profile=None):
+        """Second time derivative of :meth:`com_to_cdm_at`."""
+        if not self.is_throttleable:
+            return self.com_to_cdm_function.differentiate(t, order=2)
+        motor = self._require_throttleable_profile(t, profile)
+        mass = self._propellant_mass_for_live(t, profile)
+        mass_flow = self._propellant_mass_flow_for_live(t, profile)
+        dry_total = self.mass + motor.dry_mass
+        total = dry_total + mass
+        q = (
+            self.center_of_propellant_position - self.center_of_dry_mass_position
+        ) * self._csys
+        return 2.0 * q * dry_total * mass_flow**2 / total**3
 
     def add_motor(self, motor, position):  # pylint: disable=too-many-statements
         """Adds a motor to the rocket.
@@ -1160,6 +1362,42 @@ class Rocket:
         self.motor = motor
         self.motor_position = position
         _ = self._csys * self.motor._csys
+        self.nozzle_position = self.motor.nozzle_position * _ + self.motor_position
+        if isinstance(motor, ThrottleableMotor):
+            # Phase 1 live-property path.  No Function objects are built here:
+            # thrust, mass flow and inertia depend on the flight profile, which
+            # is supplied to Flight separately.
+            self.center_of_propellant_position = (
+                motor.propellant_center_of_mass_position * _ + self.motor_position
+            )
+            self.motor_center_of_dry_mass_position = (
+                motor.center_of_dry_mass_position * _ + self.motor_position
+            )
+            self.motor_center_of_mass_position = (
+                motor.center_of_mass_for_propellant_mass(motor.propellant_initial_mass)
+                * _
+                + self.motor_position
+            )
+            self.total_mass_flow_rate = None
+            self.evaluate_dry_mass()
+            self.evaluate_structural_mass_ratio()
+            # Static/lumped attributes used by the new path:
+            self.total_mass = None
+            self.center_of_mass = None
+            self.reduced_mass = None
+            self.thrust_to_weight = None
+            self.I_11 = self.I_22 = self.I_33 = None
+            self.I_12 = self.I_13 = self.I_23 = None
+            self.com_to_cdm_function = None
+            self.evaluate_center_of_dry_mass()
+            self.evaluate_dry_inertias()
+            self.evaluate_center_of_pressure()
+            self.evaluate_surfaces_cp_to_cdm()
+            self.evaluate_nozzle_to_cdm()
+            self.evaluate_nozzle_gyration_tensor()
+            self._invalidate_static_margin()
+            return
+
         self.center_of_propellant_position = (
             self.motor.center_of_propellant_mass * _ + self.motor_position
         )
@@ -1169,7 +1407,6 @@ class Rocket:
         self.motor_center_of_dry_mass_position = (
             self.motor.center_of_dry_mass_position * _ + self.motor_position
         )
-        self.nozzle_position = self.motor.nozzle_position * _ + self.motor_position
         self.total_mass_flow_rate = self.motor.total_mass_flow_rate
         self.evaluate_dry_mass()
         self.evaluate_structural_mass_ratio()

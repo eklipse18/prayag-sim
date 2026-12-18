@@ -1,0 +1,167 @@
+{
+  "engine": "300 N throttleable engine (placeholder)",
+  "map_path": "data/hotfire/fitted/engine_300N_throttleable_map.json",
+  "map_sha256": "6a680d532aca924bb26614935dad0b38d489a896b7775d4c68e124901e930905",
+  "sweep_csv": "data/hotfire/engine_300N_throttleable_sweep_SYNTHETIC.csv",
+  "sweep_sha256": "fea45fd0993183a872a91c258201052f5490a10bbae345ba0333261be45353d3",
+  "steps_csv": "data/hotfire/engine_300N_throttleable_steps_SYNTHETIC.csv",
+  "steps_sha256": "b3a5ae03ea5532f26780ebca7e79928cf04e2445aeb52dc334f7e460776e5cab",
+  "residual_threshold": 0.03,
+  "max_sweep_residual_relative": 0.014904878469930912,
+  "sweep_points": [
+    {
+      "throttle": 0.2,
+      "samples": 100,
+      "measured_thrust_ambient_N": 19.52426704,
+      "fitted_thrust_ambient_N": 19.524267040000005,
+      "mean_residual_N": -5.080380560684716e-15,
+      "residual_rms_N": 0.29100682744567774,
+      "residual_rms_relative": 0.014904878469930912
+    },
+    {
+      "throttle": 0.5,
+      "samples": 100,
+      "measured_thrust_ambient_N": 149.31711751,
+      "fitted_thrust_ambient_N": 149.31711751,
+      "mean_residual_N": -2.842170943040401e-15,
+      "residual_rms_N": 0.2692661916803323,
+      "residual_rms_relative": 0.0018033176381287905
+    },
+    {
+      "throttle": 1.0,
+      "samples": 100,
+      "measured_thrust_ambient_N": 300.01559573,
+      "fitted_thrust_ambient_N": 300.01559573,
+      "mean_residual_N": 2.7853275241795927e-14,
+      "residual_rms_N": 0.2987094173258984,
+      "residual_rms_relative": 0.000995646298316848
+    }
+  ],
+  "step_steady_checks": [
+    {
+      "throttle": 1.0,
+      "window_s": [
+        1.495,
+        1.995
+      ],
+      "samples": 101,
+      "measured_thrust_ambient_N": 299.933688009901,
+      "fitted_thrust_ambient_N": 300.01559573,
+      "mean_error_N": -0.08190772009896818,
+      "relative_error": -0.00027301154094896225
+    },
+    {
+      "throttle": 0.6,
+      "window_s": [
+        5.995,
+        6.495
+      ],
+      "samples": 101,
+      "measured_thrust_ambient_N": 179.47621107920793,
+      "fitted_thrust_ambient_N": 179.456813154,
+      "mean_error_N": 0.019397925207925937,
+      "relative_error": 0.00010809244222608422
+    }
+  ],
+  "step_transitions": [
+    {
+      "command_time_s": 0.5,
+      "from": {
+        "on": false,
+        "throttle": 0.0
+      },
+      "to": {
+        "on": true,
+        "throttle": 1.0
+      },
+      "delta_net_thrust_N": 300.01559573,
+      "response_start_s": 0.5855998152112801,
+      "estimated_delay_s": 0.08438908267133419,
+      "estimated_tau_s": 0.05992922240159451,
+      "rise_10_90_s": 0.1315659794349766
+    },
+    {
+      "command_time_s": 2.0,
+      "from": {
+        "on": true,
+        "throttle": 1.0
+      },
+      "to": {
+        "on": true,
+        "throttle": 0.5
+      },
+      "delta_net_thrust_N": -150.69847821999997,
+      "response_start_s": 2.0,
+      "estimated_delay_s": -0.0012113513203292833,
+      "estimated_tau_s": 0.059959850988823594,
+      "rise_10_90_s": 0.13307474012164544
+    },
+    {
+      "command_time_s": 3.0,
+      "from": {
+        "on": true,
+        "throttle": 0.5
+      },
+      "to": {
+        "on": true,
+        "throttle": 0.2
+      },
+      "delta_net_thrust_N": -129.79285047,
+      "response_start_s": 3.0,
+      "estimated_delay_s": -0.001214725718196526,
+      "estimated_tau_s": 0.06012687800229304,
+      "rise_10_90_s": 0.13045913412559784
+    },
+    {
+      "command_time_s": 4.0,
+      "from": {
+        "on": true,
+        "throttle": 0.2
+      },
+      "to": {
+        "on": false,
+        "throttle": 0.0
+      },
+      "delta_net_thrust_N": -19.524267040000005,
+      "response_start_s": 4.046459048664084,
+      "estimated_delay_s": 0.0464590486640839,
+      "estimated_tau_s": null,
+      "rise_10_90_s": 0.015451442982302943
+    },
+    {
+      "command_time_s": 5.0,
+      "from": {
+        "on": false,
+        "throttle": 0.0
+      },
+      "to": {
+        "on": true,
+        "throttle": 0.6
+      },
+      "delta_net_thrust_N": 179.456813154,
+      "response_start_s": 5.091173932922848,
+      "estimated_delay_s": 0.08995755555924187,
+      "estimated_tau_s": 0.060208631669435755,
+      "rise_10_90_s": 0.1322790024626972
+    },
+    {
+      "command_time_s": 6.5,
+      "from": {
+        "on": true,
+        "throttle": 0.6
+      },
+      "to": {
+        "on": false,
+        "throttle": 0.0
+      },
+      "delta_net_thrust_N": -179.456813154,
+      "response_start_s": 6.545987250377406,
+      "estimated_delay_s": 0.04598725037740614,
+      "estimated_tau_s": null,
+      "rise_10_90_s": 0.06773301319239433
+    }
+  ],
+  "step_noise_sigma_N": 0.2537444741794422,
+  "provenance": "SYNTHETIC PLACEHOLDER DATA - validation against synthetic sweep/step CSVs, not real hot-fire measurements.",
+  "passed": true
+}

@@ -17,6 +17,7 @@ from .mathutils import (
 from .motors import (
     CylindricalTank,
     EmptyMotor,
+    EngineModel,
     Fluid,
     GenericMotor,
     HybridMotor,
@@ -31,7 +32,13 @@ from .motors import (
     SphericalTank,
     Tank,
     TankGeometry,
+    ThrottleProfile,
+    ThrottleableMotor,
     UllageBasedTank,
+    check_throttle_feasibility,
+    feasibility_from_config,
+    feasibility_from_vehicle_config,
+    load_vehicle_config,
 )
 from .plots.compare import Compare, CompareFlights
 from .rocket import (

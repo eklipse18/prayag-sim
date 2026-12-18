@@ -1,0 +1,78 @@
+{
+  "engine": "250 N validated engine (placeholder)",
+  "exit_area_m2": 0.0004,
+  "reference_pressure_Pa": 101325.0,
+  "min_throttle": 0.2,
+  "max_throttle": 1.0,
+  "ignition_delay_s": 0.08,
+  "shutdown_delay_s": 0.05,
+  "steady_fraction": 0.5,
+  "steady_window_s": null,
+  "min_window_samples": 3,
+  "source_csv": "data/hotfire/engine_250N_validated_sweep_SYNTHETIC.csv",
+  "source_sha256": "12732d895d0b00ac6e39dc05fb408e8dde8c2ec047d9aa14f6eb12c7d59c54cd",
+  "points": [
+    {
+      "throttle": 0.2,
+      "measured_thrust_ambient_N": 50.03985948,
+      "fitted_thrust_ambient_N": 50.03985947999999,
+      "residual_rms_N": 0.24524300721616835,
+      "residual_rms_relative": 0.004900953155437765,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 90.56985947999999,
+      "vacuum_thrust_std_N": 0.24647849618013704,
+      "mass_flow_rate_kg_s": 0.04102884837983816,
+      "mdot_source": [
+        "measured_from_tank_slope"
+      ],
+      "isp_vacuum_s": 225.0990650867813,
+      "dwells": 1
+    },
+    {
+      "throttle": 0.5,
+      "measured_thrust_ambient_N": 125.01412252999997,
+      "fitted_thrust_ambient_N": 125.01412252999998,
+      "residual_rms_N": 0.21641770406283573,
+      "residual_rms_relative": 0.0017311460472067977,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 165.54412252999998,
+      "vacuum_thrust_std_N": 0.21750797647472714,
+      "mass_flow_rate_kg_s": 0.07501938878007797,
+      "mdot_source": [
+        "measured_from_tank_slope"
+      ],
+      "isp_vacuum_s": 225.01919630658753,
+      "dwells": 1
+    },
+    {
+      "throttle": 1.0,
+      "measured_thrust_ambient_N": 249.98367682,
+      "fitted_thrust_ambient_N": 249.98367682,
+      "residual_rms_N": 0.24244356050777502,
+      "residual_rms_relative": 0.0009698375653637008,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 290.51367682,
+      "vacuum_thrust_std_N": 0.2436649463763988,
+      "mass_flow_rate_kg_s": 0.1316702895286528,
+      "mdot_source": [
+        "measured_from_tank_slope"
+      ],
+      "isp_vacuum_s": 224.9873585040754,
+      "dwells": 1
+    }
+  ],
+  "ignored_segments": [],
+  "output_map": "data/hotfire/fitted/engine_250N_validated_map.json",
+  "map_sha256": "a908aacc3513d513f4e66dd0bccd5f4a875cd8498c91d38951d37a6ce456d701",
+  "provenance": "SYNTHETIC PLACEHOLDER DATA \u2014 not real hot-fire measurements. Derived from placeholder engine config and synthetic sweep CSV; replace with real hot-fire data.",
+  "synthetic_placeholder": true,
+  "residual_threshold": 0.03,
+  "max_residual_rms_N": 0.24524300721616835,
+  "max_residual_rms_relative": 0.004900953155437765,
+  "fit_passed": true,
+  "plots": {
+    "thrust_vs_throttle": "data/hotfire/fitted/engine_250N_validated_thrust_vs_throttle.png",
+    "mdot_isp_vs_throttle": "data/hotfire/fitted/engine_250N_validated_mdot_isp_vs_throttle.png",
+    "measured_vs_fitted_trace": "data/hotfire/fitted/engine_250N_validated_measured_vs_fitted_trace.png"
+  }
+}

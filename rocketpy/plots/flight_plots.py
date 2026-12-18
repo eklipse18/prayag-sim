@@ -2,6 +2,7 @@
 
 import html
 import logging
+import math
 import os
 import time
 from collections.abc import Mapping, Sequence
@@ -65,6 +66,14 @@ class _FlightPlots:
             return np.nonzero(self.flight.x[:, 0] == self.first_event_time)[0][0]
         else:
             return -1
+
+    def _powered_end_time(self):
+        """Return the last powered time used for plot limits and markers."""
+        flight = self.flight
+        if getattr(flight, "_is_throttleable", False):
+            last_on = flight.throttle_profile.last_on_time
+            return float(flight.t_final if math.isinf(last_on) else last_on)
+        return flight.rocket.motor.burn_out_time
 
     def trajectory_3d(self, *, filename=None):  # pylint: disable=too-many-statements
         """Plot a 3D graph of the trajectory
@@ -589,7 +598,7 @@ class _FlightPlots:
         """Return significant flight event times, labels and display colors."""
         events = [(start, "Start", colors["event_start"])]
 
-        burn_out_time = self.flight.rocket.motor.burn_out_time
+        burn_out_time = self._powered_end_time()
         if start < burn_out_time < stop:
             events.append((burn_out_time, "Motor burnout", colors["event_burnout"]))
 
@@ -967,7 +976,7 @@ class _FlightPlots:
 
     def _animation_phase(self, time_value):
         """Return a concise phase label for the telemetry overlay."""
-        if time_value <= self.flight.rocket.motor.burn_out_time:
+        if time_value <= self._powered_end_time():
             return "POWERED ASCENT"
         if time_value <= self.flight.apogee_time:
             return "COAST"
@@ -3011,7 +3020,7 @@ class _FlightPlots:
             thrust_power[:, 1],
             label="|Thrust Power|",
         )
-        ax3.set_xlim(0, self.flight.rocket.motor.burn_out_time)
+        ax3.set_xlim(0, self._powered_end_time())
         ax3.ticklabel_format(style="sci", axis="y", scilimits=(0, 0))
         ax3.set_title("Thrust Absolute Power")
         ax3.set_xlabel("Time (s)")
@@ -3197,9 +3206,24 @@ class _FlightPlots:
         time = time[mask]
         mach = self.flight.mach_number[:, 1][mask]
 
-        center_of_pressure = self.flight.rocket.cp_position.get_value_opt(mach)
-        center_of_mass = self.flight.rocket.center_of_mass.get_value_opt(time)
-        static_margin = self.flight.rocket.static_margin.get_value_opt(time)
+        rocket = self.flight.rocket
+        center_of_pressure = rocket.cp_position.get_value_opt(mach)
+        if getattr(self.flight, "_is_throttleable", False):
+            profile = self.flight.throttle_profile
+            center_of_mass = np.array(
+                [rocket.center_of_mass_at(t, profile) for t in time],
+                dtype=float,
+            )
+            # Match Rocket's static-margin convention: (CoM - CP) / diameter.
+            # Phase 1 keeps the CP Mach evaluation for the CP trace, while the
+            # margin uses the initial CP reference as the legacy Function does.
+            static_margin = (
+                (center_of_mass - rocket.cp_position.get_value_opt(0))
+                / (2 * rocket.radius)
+            ) * rocket._csys  # pylint: disable=protected-access
+        else:
+            center_of_mass = rocket.center_of_mass.get_value_opt(time)
+            static_margin = rocket.static_margin.get_value_opt(time)
 
         plt.figure(figsize=(9, 6))
         ax1 = plt.subplot(111)
@@ -3240,7 +3264,7 @@ class _FlightPlots:
                 label="Out of Rail Time",
             ),
             ax1.axvline(
-                x=self.flight.rocket.motor.burn_out_time,
+                x=self._powered_end_time(),
                 color="g",
                 linestyle=":",
                 label="Burn Out Time",
@@ -3291,7 +3315,7 @@ class _FlightPlots:
             label="Out of Rail Time",
         )
         ax1.axvline(
-            x=self.flight.rocket.motor.burn_out_time,
+            x=self._powered_end_time(),
             color="g",
             linestyle="--",
             label="Burn Out Time",

@@ -12,6 +12,7 @@ from scipy.optimize import brentq
 from ..mathutils.function import Function, funcify_method
 from ..mathutils.vector_matrix import Matrix, Vector
 from ..motors.point_mass_motor import PointMassMotor
+from ..motors.throttleable_motor import ThrottleableMotor
 from ..plots.flight_plots import _FlightPlots
 from ..prints.flight_prints import _FlightPrints
 from ..rocket import PointMassRocket
@@ -506,6 +507,13 @@ class Flight:
         attachment point during rail flight phase in N·m.
     """
 
+    # Defaults keep decoded/legacy flights working without the optional
+    # throttleable-engine attributes in older saved files.
+    _is_throttleable = False
+    throttle_profile = None
+    propellant_exhausted = False
+    exhaustion_time = None
+
     def __init__(  # pylint: disable=too-many-arguments,too-many-statements
         self,
         rocket,
@@ -526,6 +534,7 @@ class Flight:
         equations_of_motion="standard",
         ode_solver="LSODA",
         simulation_mode="6 DOF",
+        throttle_profile=None,
     ):
         """Run a trajectory simulation.
 
@@ -612,6 +621,9 @@ class Flight:
         simulation_mode : str, optional
             Simulation mode to use. Can be "6 DOF" for 6 degrees of freedom or
             "3 DOF" for 3 degrees of freedom. Default is "6 DOF".
+        throttle_profile : ThrottleProfile, optional
+            Scripted, time-addressable engine schedule. Required when the
+            rocket has a ``ThrottleableMotor``; must be None for legacy motors.
         Returns
         -------
         None
@@ -649,6 +661,32 @@ class Flight:
         self.simulation_mode = simulation_mode
         self.ode_solver = ode_solver
 
+        # Phase 1 throttleable-engine path.  Legacy motors are untouched.
+        self.throttle_profile = throttle_profile
+        self._is_throttleable = isinstance(self.rocket.motor, ThrottleableMotor)
+        if self._is_throttleable:
+            if throttle_profile is None:
+                raise ValueError(
+                    "A ThrottleProfile must be passed as throttle_profile when "
+                    "simulating a rocket with a ThrottleableMotor."
+                )
+            self.rocket.motor._validate_profile(throttle_profile)
+            if equations_of_motion == "solid_propulsion":
+                raise ValueError(
+                    "equations_of_motion='solid_propulsion' (legacy u_dot path) "
+                    "does not support ThrottleableMotor. Use 'standard' with "
+                    "6 DOF or 3 DOF instead."
+                )
+        elif throttle_profile is not None:
+            raise ValueError(
+                "throttle_profile is only supported for rockets using a "
+                "ThrottleableMotor."
+            )
+        self.propellant_exhausted = bool(
+            getattr(throttle_profile, "propellant_exhausted", False)
+        )
+        self.exhaustion_time = getattr(throttle_profile, "exhaustion_time", None)
+
         # Controller initialization
         self.__init_controllers()
 
@@ -679,6 +717,22 @@ class Flight:
             f"inclination= {self.inclination}, "
             f"heading = {self.heading},"
             f"name= {self.name})>"
+        )
+
+    def _propulsion_at(self, t, z):
+        """Return live propulsion state for throttleable RHS evaluation.
+
+        This is the single Phase-2 seam for changing the command source from a
+        scripted :class:`ThrottleProfile` to achieved controller commands.  It
+        returns ``(net_thrust, mass_flow_rate, ambient_pressure)``; mass
+        properties remain in the profile-aware :class:`Rocket` helpers.
+        """
+        pressure = self.env.pressure.get_value_opt(z)
+        profile = self.throttle_profile
+        return (
+            profile.thrust_at(t, pressure),
+            profile.mass_flow_at(t),
+            pressure,
         )
 
     # pylint: disable=too-many-locals,too-many-statements
@@ -816,6 +870,14 @@ class Flight:
             for t_burn in (motor.burn_start_time, motor.burn_out_time):
                 if phase.t < t_burn < phase.time_bound:
                     phase.time_nodes.add_node(t_burn, [], [], [])
+
+        # Throttleable engines: stop/restart every integration interval at
+        # ignition, throttle changes, cut-off and exhaustion so no step spans
+        # a discontinuity in thrust, mass flow or mass properties.
+        if self._is_throttleable:
+            for t_transition in self.throttle_profile.boundaries:
+                if phase.t < t_transition < phase.time_bound:
+                    phase.time_nodes.add_node(t_transition, [], [], [])
 
         # Organize time nodes
         phase.time_nodes.sort()
@@ -1900,7 +1962,10 @@ class Flight:
 
         # Retrieve important quantities
         # Mass
-        total_mass_at_t = self.rocket.total_mass.get_value_opt(t)
+        if self._is_throttleable:
+            total_mass_at_t = self.rocket.total_mass_at(t, self.throttle_profile)
+        else:
+            total_mass_at_t = self.rocket.total_mass.get_value_opt(t)
 
         # Get freestream speed
         free_stream_velocity = Vector(
@@ -1924,15 +1989,27 @@ class Flight:
             rho,
             dynamic_viscosity,
         )
-        drag_coeff = self.rocket.power_on_drag_7d(alpha, beta, mach, reynolds, 0, 0, 0)
-
-        # Calculate Forces
         pressure = self.env.pressure.get_value_opt(z)
-        net_thrust = max(
-            self.rocket.motor.thrust.get_value_opt(t)
-            + self.rocket.motor.pressure_thrust(pressure),
-            0,
-        )
+        if self._is_throttleable:
+            net_thrust, _mass_dot, pressure = self._propulsion_at(t, z)
+            if net_thrust > 0:
+                drag_coeff = self.rocket.power_on_drag_7d(
+                    alpha, beta, mach, reynolds, 0, 0, 0
+                )
+            else:
+                drag_coeff = self.rocket.power_off_drag_7d(
+                    alpha, beta, mach, reynolds, 0, 0, 0
+                )
+        else:
+            drag_coeff = self.rocket.power_on_drag_7d(
+                alpha, beta, mach, reynolds, 0, 0, 0
+            )
+            # Calculate Forces
+            net_thrust = max(
+                self.rocket.motor.thrust.get_value_opt(t)
+                + self.rocket.motor.pressure_thrust(pressure),
+                0,
+            )
         R3 = -0.5 * rho * (free_stream_speed**2) * self.rocket.area * (drag_coeff)
 
         # Calculate Linear acceleration
@@ -1993,8 +2070,15 @@ class Flight:
 
         # Positions along the rocket axis, from the center of dry mass
         rocket = self.rocket
-        mass = rocket.total_mass.get_value_opt(t)
-        z_cm = -rocket.com_to_cdm_function.get_value_opt(t)
+        if self._is_throttleable:
+            profile = self.throttle_profile
+            mass = rocket.total_mass_at(t, profile)
+            z_cm = -rocket.com_to_cdm_at(t, profile)
+            inertia_tensor = rocket.get_inertia_tensor_at_time(t, profile)
+        else:
+            mass = rocket.total_mass.get_value_opt(t)
+            z_cm = -rocket.com_to_cdm_function.get_value_opt(t)
+            inertia_tensor = rocket.get_inertia_tensor_at_time(t)
         z_button = (
             rocket.rail_buttons[0].position.z - rocket.center_of_dry_mass_position
         ) * rocket._csys
@@ -2004,8 +2088,7 @@ class Flight:
         # Inertia about the center of mass (parallel axis theorem)
         shift = mass * z_cm**2
         inertia_cm_inverse = (
-            rocket.get_inertia_tensor_at_time(t)
-            - Matrix([[shift, 0, 0], [0, shift, 0], [0, 0, 0]])
+            inertia_tensor - Matrix([[shift, 0, 0], [0, shift, 0], [0, 0, 0]])
         ).inverse
 
         # Unit vector along the rail, in the inertial frame
@@ -2450,7 +2533,10 @@ class Flight:
         w = Vector([omega1, omega2, omega3])
 
         # Mass and transformation
-        total_mass = self.rocket.total_mass.get_value_opt(t)
+        if self._is_throttleable:
+            total_mass = self.rocket.total_mass_at(t, self.throttle_profile)
+        else:
+            total_mass = self.rocket.total_mass.get_value_opt(t)
         K = Matrix.transformation(e)
         Kt = K.transpose
 
@@ -2475,7 +2561,17 @@ class Flight:
         )
 
         # Drag computation
-        if t < self.rocket.motor.burn_out_time:
+        if self._is_throttleable:
+            net_thrust, _mass_dot, pressure = self._propulsion_at(t, z)
+            if net_thrust > 0:
+                cd = self.rocket.power_on_drag_7d(
+                    alpha, beta, mach, reynolds, omega1, omega2, omega3
+                )
+            else:
+                cd = self.rocket.power_off_drag_7d(
+                    alpha, beta, mach, reynolds, omega1, omega2, omega3
+                )
+        elif t < self.rocket.motor.burn_out_time:
             cd = self.rocket.power_on_drag_7d(
                 alpha, beta, mach, reynolds, omega1, omega2, omega3
             )
@@ -2534,7 +2630,10 @@ class Flight:
 
         # Thrust and weight
         # Calculate net thrust including pressure thrust correction if motor is burning
-        if self.rocket.motor.burn_start_time < t < self.rocket.motor.burn_out_time:
+        if self._is_throttleable:
+            # net_thrust was already evaluated at the current ambient pressure
+            pass
+        elif self.rocket.motor.burn_start_time < t < self.rocket.motor.burn_out_time:
             pressure = self.env.pressure.get_value_opt(z)
             net_thrust = max(
                 self.rocket.motor.thrust.get_value_opt(t)
@@ -2674,23 +2773,40 @@ class Flight:
 
         # Retrieve necessary quantities
         ## Rocket mass
-        total_mass = self.rocket.total_mass.get_value_opt(t)
-        total_mass_dot = self.rocket.total_mass_flow_rate.get_value_opt(t)
-        total_mass_ddot = self.rocket.total_mass_flow_rate.differentiate_complex_step(t)
-        ## CM position vector and time derivatives relative to CDM in body frame
-        ## com_to_cdm_function runs CM to CDM, so it is negated here
-        com_to_cdm = self.rocket.com_to_cdm_function
-        r_CM = Vector([0, 0, -com_to_cdm.get_value_opt(t)])
-        r_CM_dot = Vector([0, 0, -com_to_cdm.differentiate_complex_step(t)])
-        r_CM_ddot = Vector([0, 0, -com_to_cdm.differentiate(t, order=2)])
+        if self._is_throttleable:
+            profile = self.throttle_profile
+            total_mass = self.rocket.total_mass_at(t, profile)
+            total_mass_dot = self.rocket.total_mass_flow_rate_at(t, profile)
+            total_mass_ddot = self.rocket.total_mass_second_derivative_at(t, profile)
+            ## CM position vector and time derivatives relative to CDM in body frame
+            ## com_to_cdm_at runs CM to CDM, so it is negated here
+            com_to_cdm = self.rocket.com_to_cdm_at(t, profile)
+            r_CM = Vector([0, 0, -com_to_cdm])
+            r_CM_dot = Vector([0, 0, -self.rocket.com_to_cdm_dot_at(t, profile)])
+            r_CM_ddot = Vector([0, 0, -self.rocket.com_to_cdm_ddot_at(t, profile)])
+            ## Inertia tensor and its derivative relative to the CDM
+            inertia_tensor = self.rocket.get_inertia_tensor_at_time(t, profile)
+            I_dot = self.rocket.get_inertia_tensor_derivative_at_time(t, profile)
+        else:
+            total_mass = self.rocket.total_mass.get_value_opt(t)
+            total_mass_dot = self.rocket.total_mass_flow_rate.get_value_opt(t)
+            total_mass_ddot = (
+                self.rocket.total_mass_flow_rate.differentiate_complex_step(t)
+            )
+            ## CM position vector and time derivatives relative to CDM in body frame
+            ## com_to_cdm_function runs CM to CDM, so it is negated here
+            com_to_cdm = self.rocket.com_to_cdm_function
+            r_CM = Vector([0, 0, -com_to_cdm.get_value_opt(t)])
+            r_CM_dot = Vector([0, 0, -com_to_cdm.differentiate_complex_step(t)])
+            r_CM_ddot = Vector([0, 0, -com_to_cdm.differentiate(t, order=2)])
+            ## Inertia tensor
+            inertia_tensor = self.rocket.get_inertia_tensor_at_time(t)
+            ## Inertia tensor time derivative in the body frame
+            I_dot = self.rocket.get_inertia_tensor_derivative_at_time(t)
         ## Nozzle position vector, likewise negated
         r_NOZ = Vector([0, 0, -self.rocket.nozzle_to_cdm])
         ## Nozzle gyration tensor
         S_nozzle = self.rocket.nozzle_gyration_tensor
-        ## Inertia tensor
-        inertia_tensor = self.rocket.get_inertia_tensor_at_time(t)
-        ## Inertia tensor time derivative in the body frame
-        I_dot = self.rocket.get_inertia_tensor_derivative_at_time(t)
 
         # Calculate the Inertia tensor relative to CM
         H = (r_CM.cross_matrix @ -r_CM.cross_matrix) * total_mass
@@ -2722,7 +2838,29 @@ class Flight:
             dynamic_viscosity,
         )
 
-        if self.rocket.motor.burn_start_time < t < self.rocket.motor.burn_out_time:
+        if self._is_throttleable:
+            net_thrust, _mass_dot, pressure = self._propulsion_at(t, z)
+            if net_thrust > 0:
+                drag_coeff = self.rocket.power_on_drag_7d(
+                    alpha,
+                    beta,
+                    mach,
+                    reynolds,
+                    omega1,
+                    omega2,
+                    omega3,
+                )
+            else:
+                drag_coeff = self.rocket.power_off_drag_7d(
+                    alpha,
+                    beta,
+                    mach,
+                    reynolds,
+                    omega1,
+                    omega2,
+                    omega3,
+                )
+        elif self.rocket.motor.burn_start_time < t < self.rocket.motor.burn_out_time:
             pressure = self.env.pressure.get_value_opt(z)
             net_thrust = max(
                 self.rocket.motor.thrust.get_value_opt(t)
@@ -3187,7 +3325,81 @@ class Flight:
         """Net thrust of the rocket as a Function of time. This is the
         actual thrust force experienced by the rocket. It may be corrected
         with the atmospheric pressure if a reference pressure is defined."""
+        if self._is_throttleable:
+            profile = self.throttle_profile
+            pressure = self.env.pressure
+            return [
+                (t, profile.thrust_at(t, pressure.get_value_opt(self.z(t))))
+                for t in self._profile_output_times
+            ]
         return self.__evaluate_post_process[:, [0, 13]]
+
+    # ------------------------------------------------------------------
+    # Throttleable-engine outputs (time-addressable profile queries)
+    # ------------------------------------------------------------------
+    def _require_throttleable_output(self):
+        if not self._is_throttleable:
+            raise ValueError(
+                "Throttleable engine outputs are only available for flights "
+                "using a ThrottleableMotor."
+            )
+
+    @cached_property
+    def _profile_output_times(self):
+        """Solution times plus one-ULP pre-boundary samples.
+
+        The pre-boundary samples keep a linear interpolation between solution
+        nodes on the pre-transition side of an ignition, throttle change or
+        cut-off/discontinuity instead of smearing it over the preceding
+        adaptive step.
+        """
+        if self.throttle_profile is None:
+            return np.asarray(self.time, dtype=float)
+        times = {float(t) for t in self.time}
+        for boundary in self.throttle_profile.boundaries:
+            time = float(boundary)
+            if 0.0 <= time <= self.t_final:
+                times.add(time)
+                if time > 0.0:
+                    times.add(float(np.nextafter(time, -np.inf)))
+        return np.asarray(sorted(times), dtype=float)
+
+    @funcify_method("Time (s)", "Throttle Command (-)", "linear", "constant")
+    def throttle(self):
+        """Commanded throttle fraction (0 when off) as a Function of time."""
+        self._require_throttleable_output()
+        profile = self.throttle_profile
+        return [(t, profile.throttle_at(t)) for t in self._profile_output_times]
+
+    @funcify_method("Time (s)", "Engine On (-)", "linear", "constant")
+    def engine_on(self):
+        """Engine firing indicator (1 on, 0 off) as a Function of time."""
+        self._require_throttleable_output()
+        profile = self.throttle_profile
+        return [
+            (t, 1.0 if profile.on_at(t) else 0.0) for t in self._profile_output_times
+        ]
+
+    @funcify_method("Time (s)", "Propellant Mass (kg)", "linear", "constant")
+    def propellant_mass(self):
+        """Remaining motor propellant mass (usable + residual) over time."""
+        self._require_throttleable_output()
+        profile = self.throttle_profile
+        return [(t, self.rocket.propellant_mass_at(t, profile)) for t in self.time]
+
+    @funcify_method("Time (s)", "Mass Flow Rate (kg/s)", "linear", "zero")
+    def mass_flow_rate(self):
+        """Positive propellant mass flow rate in kg/s as a Function of time."""
+        self._require_throttleable_output()
+        profile = self.throttle_profile
+        return [(t, profile.mass_flow_at(t)) for t in self._profile_output_times]
+
+    @funcify_method("Time (s)", "Vehicle Mass (kg)", "linear", "constant")
+    def vehicle_mass(self):
+        """Total vehicle mass in kg as a Function of time."""
+        self._require_throttleable_output()
+        profile = self.throttle_profile
+        return [(t, self.rocket.total_mass_at(t, profile)) for t in self.time]
 
     @funcify_method("Time (s)", "Pressure (Pa)", "spline", "constant")
     def pressure(self):
@@ -3361,11 +3573,19 @@ class Flight:
         )
 
     @cached_property
+    def _motor_burn_out_for_outputs(self):
+        """Effective last powered time for legacy post-processing outputs."""
+        if self._is_throttleable:
+            last_on = self.throttle_profile.last_on_time
+            return float(self.t_final if math.isinf(last_on) else last_on)
+        return self.rocket.motor.burn_out_time
+
+    @cached_property
     def max_acceleration_power_on_time(self):
         """Time at which the rocket reaches its maximum acceleration during
         motor burn."""
         burn_out_time_index = find_closest(
-            self.acceleration.source[:, 0], self.rocket.motor.burn_out_time
+            self.acceleration.source[:, 0], self._motor_burn_out_for_outputs
         )
         if burn_out_time_index == 0:
             return 0  # the burn out time is before the first time step
@@ -3385,7 +3605,7 @@ class Flight:
         """Time at which the rocket reaches its maximum acceleration after
         motor burn."""
         burn_out_time_index = find_closest(
-            self.acceleration.source[:, 0], self.rocket.motor.burn_out_time
+            self.acceleration.source[:, 0], self._motor_burn_out_for_outputs
         )
         max_acceleration_time_index = np.argmax(
             self.acceleration[burn_out_time_index:, 1]
@@ -3691,6 +3911,28 @@ class Flight:
     @funcify_method("Time (s)", "Rotational Kinetic Energy (J)")
     def rotational_energy(self):
         """Rotational kinetic energy as a Function of time."""
+        if self._is_throttleable:
+            profile = self.throttle_profile
+            values = []
+            for time in self.time:
+                inertia_cdm = np.asarray(
+                    self.rocket.get_inertia_tensor_at_time(time, profile)
+                )
+                mass = self.rocket.total_mass_at(time, profile)
+                z_cm = -self.rocket.com_to_cdm_at(time, profile)
+                inertia_cm = inertia_cdm - np.diag(
+                    [mass * z_cm**2, mass * z_cm**2, 0.0]
+                )
+                omega = np.array([self.w1(time), self.w2(time), self.w3(time)])
+                values.append((time, float(0.5 * omega @ inertia_cm @ omega)))
+            rotational_energy = Function(
+                np.asarray(values),
+                "Time (s)",
+                "Rotational Kinetic Energy (J)",
+                interpolation="linear",
+                extrapolation="zero",
+            )
+            return rotational_energy
         rotational_energy = 0.5 * (
             self.rocket.I_11 * self.w1**2
             + self.rocket.I_22 * self.w2**2
@@ -3699,12 +3941,30 @@ class Flight:
         rotational_energy.set_discrete_based_on_model(self.w1)
         return rotational_energy
 
+    def _vehicle_mass_on_grid(self, model):
+        """Vehicle mass Function sampled on ``model``'s time grid."""
+        if self._is_throttleable:
+            times = model.x_array
+            profile = self.throttle_profile
+            values = [
+                (time, self.rocket.total_mass_at(time, profile)) for time in times
+            ]
+            return Function(
+                np.asarray(values),
+                "Time (s)",
+                "Vehicle Mass (kg)",
+                interpolation="linear",
+                extrapolation="constant",
+            )
+        total_mass = deepcopy(self.rocket.total_mass)
+        total_mass.set_discrete_based_on_model(model)
+        return total_mass
+
     @funcify_method("Time (s)", "Translational Kinetic Energy (J)", "spline", "zero")
     def translational_energy(self):
         """Translational kinetic energy as a Function of time."""
         # Redefine total_mass time grid to allow for efficient Function algebra
-        total_mass = deepcopy(self.rocket.total_mass)
-        total_mass.set_discrete_based_on_model(self.vz)
+        total_mass = self._vehicle_mass_on_grid(self.vz)
         translational_energy = 0.5 * total_mass * (self.speed**2)
         return translational_energy
 
@@ -3723,8 +3983,7 @@ class Flight:
         trajectory. The potential is zero at sea level and positive above
         it, increasing with altitude.
         """
-        total_mass = deepcopy(self.rocket.total_mass)
-        total_mass.set_discrete_based_on_model(self.z)
+        total_mass = self._vehicle_mass_on_grid(self.z)
         gravity = self.env.gravity
         potential_per_mass = [gravity.integral(0, z) for z in self.z.y_array]
         gravitational_potential = Function(
@@ -3909,6 +4168,22 @@ class Flight:
             is defined as the distance between the center of pressure and the
             center of gravity, divided by the rocket diameter.
         """
+        if self._is_throttleable:
+            profile = self.throttle_profile
+            radius = 2 * self.rocket.radius
+            csys = self.rocket._csys
+            return [
+                (
+                    t,
+                    (
+                        self.rocket.center_of_mass_at(t, profile)
+                        - self.rocket.cp_position.get_value_opt(m)
+                    )
+                    / radius
+                    * csys,
+                )
+                for t, m in self.mach_number
+            ]
         return [(t, self.rocket.stability_margin(m, t)) for t, m in self.mach_number]
 
     # Rail Button Forces

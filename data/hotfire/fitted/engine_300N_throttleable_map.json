@@ -1,0 +1,42 @@
+{
+  "schema": "prayag.engine_model/1",
+  "name": "300 N throttleable engine (placeholder)",
+  "throttle_points": [
+    0.2,
+    0.5,
+    1.0
+  ],
+  "vacuum_thrust_N": [
+    70.18676704,
+    199.97961751,
+    350.67809573
+  ],
+  "mass_flow_rate_kg_s": [
+    0.03111764534225778,
+    0.08866193836524862,
+    0.1554748433704813
+  ],
+  "exit_area_m2": 0.0005,
+  "min_throttle": 0.2,
+  "max_throttle": 1.0,
+  "ignition_delay_s": 0.08,
+  "shutdown_delay_s": 0.05,
+  "reference_pressure_Pa": 101325.0,
+  "metadata": {
+    "fit_method": "steady_window_piecewise_linear",
+    "steady_fraction": 0.5,
+    "steady_window_s": null,
+    "min_window_samples": 3,
+    "source_files": [
+      {
+        "path": "data/hotfire/engine_300N_throttleable_sweep_SYNTHETIC.csv",
+        "sha256": "fea45fd0993183a872a91c258201052f5490a10bbae345ba0333261be45353d3",
+        "role": "hotfire_throttle_sweep"
+      }
+    ],
+    "isp_vacuum_source": "{0.2: 230.0, 0.5: 230.0, 1.0: 230.0}",
+    "data_status": "synthetic_placeholder",
+    "provenance": "SYNTHETIC PLACEHOLDER DATA \u2014 not real hot-fire measurements. Derived from placeholder engine config and synthetic sweep CSV; mass flow estimated from nominal Isp (no measured mdot or tank-mass channel). Replace with real hot-fire data.",
+    "residual_threshold": 0.03
+  }
+}

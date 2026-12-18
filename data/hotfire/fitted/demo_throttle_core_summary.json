@@ -1,0 +1,104 @@
+{
+  "schema": "prayag.throttle_core_demo/1",
+  "vehicle_config": "/home/vivaan/workingfolder/projects/prayag_aerospace/prayag-sim/data/vehicles/vehicle_300N_hop_100m.json",
+  "schedule": [
+    {
+      "time_s": 0.0,
+      "on": true,
+      "throttle": 1.0
+    },
+    {
+      "time_s": 1.5,
+      "on": false,
+      "throttle": 0.0
+    },
+    {
+      "time_s": 3.0,
+      "on": true,
+      "throttle": 0.55
+    },
+    {
+      "time_s": 4.0,
+      "on": false,
+      "throttle": 0.0
+    }
+  ],
+  "profile_boundaries_s": [
+    0.08,
+    1.55,
+    3.08,
+    4.05
+  ],
+  "on_segments": [
+    {
+      "start_s": 0.08,
+      "end_s": 1.55,
+      "throttle": 1.0,
+      "mass_flow_rate_kg_s": 0.1554748433704813
+    },
+    {
+      "start_s": 3.08,
+      "end_s": 4.05,
+      "throttle": 0.55,
+      "mass_flow_rate_kg_s": 0.0953432288657719
+    }
+  ],
+  "flights": {
+    "3 DOF": {
+      "t_final_s": 5.5,
+      "max_altitude_agl_m": 111.0329931118224,
+      "final_agl_m": 111.0329931118224,
+      "final_vz_m_s": 11.49043392791453,
+      "ends_in_air": true,
+      "peacefully_finite": true,
+      "propellant_exhausted": false,
+      "exhaustion_time_s": null,
+      "checks": {
+        "max_abs_thrust_error_N": 0.0,
+        "max_abs_vehicle_mass_error_kg": 0.0,
+        "max_abs_propellant_mass_error_kg": 0.0,
+        "propellant_used_reported_kg": 0.3210309517544063,
+        "propellant_used_expected_kg": 0.32103095175440627,
+        "propellant_closure_relative": 3.2653618371328135e-17,
+        "propellant_closure_percent": 3.2653618371328136e-15
+      }
+    },
+    "6 DOF": {
+      "t_final_s": 5.5,
+      "max_altitude_agl_m": 111.03298363188844,
+      "final_agl_m": 111.03298363188844,
+      "final_vz_m_s": 11.49042824509959,
+      "ends_in_air": true,
+      "peacefully_finite": true,
+      "propellant_exhausted": false,
+      "exhaustion_time_s": null,
+      "checks": {
+        "max_abs_thrust_error_N": 2.842170943040401e-14,
+        "max_abs_vehicle_mass_error_kg": 0.0,
+        "max_abs_propellant_mass_error_kg": 0.0,
+        "propellant_used_reported_kg": 0.3210309517544063,
+        "propellant_used_expected_kg": 0.32103095175440627,
+        "propellant_closure_relative": 3.2653618371328135e-17,
+        "propellant_closure_percent": 3.2653618371328136e-15
+      }
+    }
+  },
+  "benchmark": {
+    "runs": 5,
+    "median_s": 0.00897724000060407,
+    "max_s": 0.009373693999805255,
+    "samples_s": [
+      0.009373693999805255,
+      0.008954472001278191,
+      0.008930866000810056,
+      0.00898476899965317,
+      0.00897724000060407
+    ],
+    "target_s": 0.2,
+    "passed": true
+  },
+  "comparison": {
+    "final_agl_difference_m": 9.479933964939846e-06,
+    "propellant_closure_under_0_1_percent": true
+  }
+}

@@ -1,0 +1,102 @@
+name: Prayag throttle core
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "rocketpy/motors/engine_model.py"
+      - "rocketpy/motors/throttle_profile.py"
+      - "rocketpy/motors/throttleable_motor.py"
+      - "rocketpy/motors/feasibility.py"
+      - "rocketpy/rocket/rocket.py"
+      - "rocketpy/simulation/flight.py"
+      - "scripts/**"
+      - "tests/unit/motors/**"
+      - "tests/unit/rocket/test_rocket_live_properties.py"
+      - "tests/integration/simulation/test_throttle_core.py"
+      - "tests/integration/simulation/test_feasibility_configs.py"
+      - "tests/fixtures/regression/**"
+      - "tests/regression/**"
+      - "data/engines/**"
+      - "data/hotfire/**"
+      - "data/vehicles/**"
+      - ".github/workflows/prayag-throttle-core.yml"
+  push:
+    branches:
+      - "prayag/**"
+      - master
+      - develop
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Ruff lint and format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+      - uses: actions/setup-python@main
+        with:
+          python-version: "3.12"
+      - name: Install Ruff
+        run: python -m pip install --upgrade pip && pip install ruff==0.17.8
+      - name: Ruff check
+        run: >-
+          ruff check
+          rocketpy/motors/engine_model.py
+          rocketpy/motors/throttle_profile.py
+          rocketpy/motors/throttleable_motor.py
+          rocketpy/motors/feasibility.py
+          rocketpy/rocket/rocket.py
+          rocketpy/simulation/flight.py
+          rocketpy/prints/flight_prints.py
+          rocketpy/prints/rocket_prints.py
+          scripts
+          tests/unit/motors
+          tests/unit/rocket/test_rocket_live_properties.py
+          tests/integration/simulation/test_throttle_core.py
+          tests/integration/simulation/test_feasibility_configs.py
+          tests/fixtures/regression
+          tests/regression
+      - name: Ruff format
+        run: >-
+          ruff format --check
+          rocketpy/motors/engine_model.py
+          rocketpy/motors/throttle_profile.py
+          rocketpy/motors/throttleable_motor.py
+          rocketpy/motors/feasibility.py
+          rocketpy/rocket/rocket.py
+          rocketpy/simulation/flight.py
+          rocketpy/prints/flight_prints.py
+          rocketpy/prints/rocket_prints.py
+          scripts
+          tests/unit/motors
+          tests/unit/rocket/test_rocket_live_properties.py
+          tests/integration/simulation/test_throttle_core.py
+          tests/integration/simulation/test_feasibility_configs.py
+          tests/fixtures/regression
+          tests/regression
+
+  throttle-core:
+    name: Unit, integration and legacy regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+      - uses: actions/setup-python@main
+        with:
+          python-version: "3.12"
+      - name: Install RocketPy and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install .
+          pip install -r requirements-tests.txt
+      - name: Run throttle-core and legacy regression suite
+        run: >-
+          pytest -q
+          tests/unit/motors
+          tests/unit/rocket/test_rocket_live_properties.py
+          tests/integration/simulation/test_throttle_core.py
+          tests/integration/simulation/test_feasibility_configs.py
+          tests/regression

@@ -1,0 +1,33 @@
+{
+  "schema": "prayag.vehicle_config/1",
+  "name": "40 km sounding vehicle (placeholder)",
+  "engine_config": "../hotfire/fitted/engine_2500N_prayag_map.json",
+  "landing_mass_kg": 95.0,
+  "rocket": {
+    "radius": 0.2,
+    "mass": 60.0,
+    "inertia": [20.0, 20.0, 3.0],
+    "power_off_drag": 0.5,
+    "power_on_drag": 0.4,
+    "center_of_mass_without_motor": 1.2,
+    "coordinate_system_orientation": "tail_to_nose"
+  },
+  "motor": {
+    "dry_mass": 30.0,
+    "dry_inertia": [5.0, 5.0, 1.0],
+    "nozzle_radius": 0.0252,
+    "center_of_dry_mass_position": 0.6,
+    "propellant_initial_mass": 150.0,
+    "propellant_residual_mass": 5.0,
+    "propellant_center_of_mass_position": 2.2,
+    "propellant_inertia": [20.0, 20.0, 3.0],
+    "nozzle_position": 0.0,
+    "coordinate_system_orientation": "nozzle_to_combustion_chamber",
+    "name": "2.5 kN Prayag throttleable motor (placeholder)"
+  },
+  "motor_position": 0.0,
+  "metadata": {
+    "status": "placeholder_config",
+    "provenance": "Synthetic placeholder vehicle mass properties for Phase 1 workflow validation; replace with vehicle/propulsion data. Lumped propellant model uses fixed propellant CoM and linearly scaled propellant inertia."
+  }
+}

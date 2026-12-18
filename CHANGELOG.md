@@ -32,7 +32,16 @@ Attention: The newest changes should be on top -->
 
 ### Added
 
+- Prayag throttle core: `EngineModel`, `ThrottleProfile`, `ThrottleableMotor`,
+  hover-feasibility helpers, live throttleable mass-property dispatch,
+  `Flight(throttle_profile=...)` integration, hot-fire fit/validation scripts,
+  synthetic placeholder data workflow, golden legacy regression fixtures and
+  Phase-1 design/validation documentation.
+
 ### Changed
+
+- Legacy `Flight` print and basic plot paths remain compatible with
+  throttleable flights while preserving the original legacy motor code path.
 
 ### Fixed
 

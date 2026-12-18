@@ -1,0 +1,33 @@
+{
+  "schema": "prayag.vehicle_config/1",
+  "name": "100 m hop demonstrator (placeholder)",
+  "engine_config": "../hotfire/fitted/engine_300N_throttleable_map.json",
+  "landing_mass_kg": 8.0,
+  "rocket": {
+    "radius": 0.05,
+    "mass": 5.0,
+    "inertia": [0.3, 0.3, 0.08],
+    "power_off_drag": 0.5,
+    "power_on_drag": 0.4,
+    "center_of_mass_without_motor": 0.3,
+    "coordinate_system_orientation": "tail_to_nose"
+  },
+  "motor": {
+    "dry_mass": 2.5,
+    "dry_inertia": [0.05, 0.05, 0.01],
+    "nozzle_radius": 0.0126,
+    "center_of_dry_mass_position": 0.15,
+    "propellant_initial_mass": 2.0,
+    "propellant_residual_mass": 0.3,
+    "propellant_center_of_mass_position": 0.55,
+    "propellant_inertia": [0.08, 0.08, 0.02],
+    "nozzle_position": 0.0,
+    "coordinate_system_orientation": "nozzle_to_combustion_chamber",
+    "name": "300 N hop throttleable motor (placeholder)"
+  },
+  "motor_position": 0.0,
+  "metadata": {
+    "status": "placeholder_config",
+    "provenance": "Synthetic placeholder vehicle mass properties for Phase 1 workflow validation; replace with vehicle/propulsion data. Lumped propellant model uses fixed propellant CoM and linearly scaled propellant inertia."
+  }
+}

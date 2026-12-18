@@ -1,0 +1,32 @@
+{
+  "schema": "prayag.engine_model/1",
+  "name": "2.5 kN Prayag landing engine (placeholder)",
+  "throttle_points": [
+    0.2,
+    0.5,
+    1.0
+  ],
+  "vacuum_thrust_N": [
+    540.53,
+    1351.3200000000002,
+    2702.65
+  ],
+  "mass_flow_rate_kg_s": [
+    0.21199507869267675,
+    0.5299857357389747,
+    1.0599753934633838
+  ],
+  "exit_area_m2": 0.002,
+  "min_throttle": 0.2,
+  "max_throttle": 1.0,
+  "ignition_delay_s": 0.1,
+  "shutdown_delay_s": 0.06,
+  "reference_pressure_Pa": 101325.0,
+  "metadata": {
+    "status": "placeholder_config",
+    "provenance": "Synthetic placeholder values for Phase 1 feasibility workflow; replace with fitted hot-fire map.",
+    "rated_sea_level_thrust_N": 2500.0,
+    "min_throttle_fraction": 0.2,
+    "nominal_isp_vacuum_s": 260.0
+  }
+}

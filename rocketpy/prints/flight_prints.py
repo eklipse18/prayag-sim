@@ -153,10 +153,20 @@ class _FlightPrints:
             "Rail Departure Angle of Attack: "
             f"{self.flight.angle_of_attack(self.flight.out_of_rail_time):.3f}°"
         )
-        print(
-            "Rail Departure Thrust-Weight Ratio: "
-            f"{self.flight.rocket.thrust_to_weight(self.flight.out_of_rail_time):.3f}"
-        )
+        if getattr(self.flight, "_is_throttleable", False):
+            t_depart = self.flight.out_of_rail_time
+            pressure = self.flight.env.pressure.get_value_opt(self.flight.z(t_depart))
+            thrust = self.flight.throttle_profile.thrust_at(t_depart, pressure)
+            weight = (
+                self.flight.rocket.total_mass_at(t_depart, self.flight.throttle_profile)
+                * 9.80665
+            )
+            thrust_to_weight = thrust / weight
+        else:
+            thrust_to_weight = self.flight.rocket.thrust_to_weight(
+                self.flight.out_of_rail_time
+            )
+        print(f"Rail Departure Thrust-Weight Ratio: {thrust_to_weight:.3f}")
         print(
             "Rail Departure Reynolds Number: "
             f"{self.flight.reynolds_number(self.flight.out_of_rail_time):.3e}"
@@ -196,30 +206,26 @@ class _FlightPrints:
         None
         """
         print("\nBurn out State\n")
-        print(f"Burn out time: {self.flight.rocket.motor.burn_out_time:.3f} s")
+        if getattr(self.flight, "_is_throttleable", False):
+            burn_out_time = self.flight._motor_burn_out_for_outputs
+        else:
+            burn_out_time = self.flight.rocket.motor.burn_out_time
+        print(f"Burn out time: {burn_out_time:.3f} s")
         print(
             "Altitude at burn out: "
-            f"{self.flight.z(self.flight.rocket.motor.burn_out_time):.3f} m (ASL) | "
-            f"{self.flight.altitude(self.flight.rocket.motor.burn_out_time):.3f} "
+            f"{self.flight.z(burn_out_time):.3f} m (ASL) | "
+            f"{self.flight.altitude(burn_out_time):.3f} "
             "m (AGL)"
         )
-        print(
-            "Rocket speed at burn out: "
-            f"{self.flight.speed(self.flight.rocket.motor.burn_out_time):.3f} m/s"
-        )
+        print(f"Rocket speed at burn out: {self.flight.speed(burn_out_time):.3f} m/s")
 
-        stream_velocity = self.flight.free_stream_speed(
-            self.flight.rocket.motor.burn_out_time
-        )
+        stream_velocity = self.flight.free_stream_speed(burn_out_time)
         print(f"Freestream velocity at burn out: {stream_velocity:.3f} m/s")
 
-        print(
-            "Mach Number at burn out: "
-            f"{self.flight.mach_number(self.flight.rocket.motor.burn_out_time):.3f}"
-        )
+        print(f"Mach Number at burn out: {self.flight.mach_number(burn_out_time):.3f}")
         print(
             "Kinetic energy at burn out: "
-            f"{self.flight.kinetic_energy(self.flight.rocket.motor.burn_out_time):.3e} "
+            f"{self.flight.kinetic_energy(burn_out_time):.3e} "
             "J"
         )
 

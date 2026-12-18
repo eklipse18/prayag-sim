@@ -1,0 +1,78 @@
+{
+  "engine": "300 N throttleable engine (placeholder)",
+  "exit_area_m2": 0.0005,
+  "reference_pressure_Pa": 101325.0,
+  "min_throttle": 0.2,
+  "max_throttle": 1.0,
+  "ignition_delay_s": 0.08,
+  "shutdown_delay_s": 0.05,
+  "steady_fraction": 0.5,
+  "steady_window_s": null,
+  "min_window_samples": 3,
+  "source_csv": "data/hotfire/engine_300N_throttleable_sweep_SYNTHETIC.csv",
+  "source_sha256": "fea45fd0993183a872a91c258201052f5490a10bbae345ba0333261be45353d3",
+  "points": [
+    {
+      "throttle": 0.2,
+      "measured_thrust_ambient_N": 19.52426704,
+      "fitted_thrust_ambient_N": 19.524267040000005,
+      "residual_rms_N": 0.29100682744567774,
+      "residual_rms_relative": 0.014904878469930912,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 70.18676704,
+      "vacuum_thrust_std_N": 0.29247286608151846,
+      "mass_flow_rate_kg_s": 0.03111764534225778,
+      "mdot_source": [
+        "estimated_from_isp"
+      ],
+      "isp_vacuum_s": 229.99999999999994,
+      "dwells": 1
+    },
+    {
+      "throttle": 0.5,
+      "measured_thrust_ambient_N": 149.31711751,
+      "fitted_thrust_ambient_N": 149.31711751,
+      "residual_rms_N": 0.2692661916803323,
+      "residual_rms_relative": 0.0018033176381287905,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 199.97961751,
+      "vacuum_thrust_std_N": 0.27062270500956936,
+      "mass_flow_rate_kg_s": 0.08866193836524862,
+      "mdot_source": [
+        "estimated_from_isp"
+      ],
+      "isp_vacuum_s": 229.99999999999997,
+      "dwells": 1
+    },
+    {
+      "throttle": 1.0,
+      "measured_thrust_ambient_N": 300.01559573,
+      "fitted_thrust_ambient_N": 300.01559573,
+      "residual_rms_N": 0.2987094173258984,
+      "residual_rms_relative": 0.000995646298316848,
+      "samples": 100,
+      "vacuum_thrust_measured_N": 350.67809573,
+      "vacuum_thrust_std_N": 0.3002142601865731,
+      "mass_flow_rate_kg_s": 0.1554748433704813,
+      "mdot_source": [
+        "estimated_from_isp"
+      ],
+      "isp_vacuum_s": 229.99999999999997,
+      "dwells": 1
+    }
+  ],
+  "ignored_segments": [],
+  "output_map": "data/hotfire/fitted/engine_300N_throttleable_map.json",
+  "map_sha256": "6a680d532aca924bb26614935dad0b38d489a896b7775d4c68e124901e930905",
+  "provenance": "SYNTHETIC PLACEHOLDER DATA \u2014 not real hot-fire measurements. Derived from placeholder engine config and synthetic sweep CSV; mass flow estimated from nominal Isp (no measured mdot or tank-mass channel). Replace with real hot-fire data.",
+  "synthetic_placeholder": true,
+  "residual_threshold": 0.03,
+  "max_residual_rms_N": 0.29100682744567774,
+  "max_residual_rms_relative": 0.014904878469930912,
+  "fit_passed": true,
+  "plots": {
+    "thrust_vs_throttle": "data/hotfire/fitted/engine_300N_throttleable_thrust_vs_throttle.png",
+    "mdot_isp_vs_throttle": "data/hotfire/fitted/engine_300N_throttleable_mdot_isp_vs_throttle.png",
+    "measured_vs_fitted_trace": "data/hotfire/fitted/engine_300N_throttleable_measured_vs_fitted_trace.png"
+  }
+}

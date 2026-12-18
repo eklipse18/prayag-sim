@@ -1,0 +1,41 @@
+{
+  "schema": "prayag.engine_model/1",
+  "name": "250 N validated engine (placeholder)",
+  "throttle_points": [
+    0.2,
+    0.5,
+    1.0
+  ],
+  "vacuum_thrust_N": [
+    90.56985947999999,
+    165.54412252999998,
+    290.51367682
+  ],
+  "mass_flow_rate_kg_s": [
+    0.04102884837983816,
+    0.07501938878007797,
+    0.1316702895286528
+  ],
+  "exit_area_m2": 0.0004,
+  "min_throttle": 0.2,
+  "max_throttle": 1.0,
+  "ignition_delay_s": 0.08,
+  "shutdown_delay_s": 0.05,
+  "reference_pressure_Pa": 101325.0,
+  "metadata": {
+    "fit_method": "steady_window_piecewise_linear",
+    "steady_fraction": 0.5,
+    "steady_window_s": null,
+    "min_window_samples": 3,
+    "source_files": [
+      {
+        "path": "data/hotfire/engine_250N_validated_sweep_SYNTHETIC.csv",
+        "sha256": "12732d895d0b00ac6e39dc05fb408e8dde8c2ec047d9aa14f6eb12c7d59c54cd",
+        "role": "hotfire_throttle_sweep"
+      }
+    ],
+    "data_status": "synthetic_placeholder",
+    "provenance": "SYNTHETIC PLACEHOLDER DATA \u2014 not real hot-fire measurements. Derived from placeholder engine config and synthetic sweep CSV; replace with real hot-fire data.",
+    "residual_threshold": 0.03
+  }
+}

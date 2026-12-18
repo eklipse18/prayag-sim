@@ -705,11 +705,28 @@ def get_instance_attributes(instance):
         Dictionary with all attributes of the given instance.
     """
     attributes_dict = {}
-    members = inspect.getmembers(instance)
-    for member in members:
-        # Filter out methods and protected attributes
-        if not inspect.ismethod(member[1]) and not member[0].startswith("__"):
-            attributes_dict[member[0]] = member[1]
+    # These Flight outputs intentionally raise for legacy flights.  Skip them
+    # when the class-level capability flag says the flight is not throttleable,
+    # preserving the pre-throttle-core behaviour of this utility.
+    throttle_only_outputs = {
+        "throttle",
+        "engine_on",
+        "propellant_mass",
+        "mass_flow_rate",
+        "vehicle_mass",
+    }
+    is_throttleable = bool(getattr(instance, "_is_throttleable", False))
+    for name in dir(instance):
+        if name.startswith("__"):
+            continue
+        if name in throttle_only_outputs and not is_throttleable:
+            continue
+        try:
+            value = getattr(instance, name)
+        except AttributeError:
+            continue
+        if not inspect.ismethod(value):
+            attributes_dict[name] = value
     return attributes_dict
 
 
