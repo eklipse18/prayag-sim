@@ -3,7 +3,13 @@
 **Date:** 2026-12-18
 **Branch:** `prayag/throttle-core`
 **Baseline:** RocketPy `v1.14.0`, commit `d703905101a7019ef54cc455af28d2dcff6b5dc2`
-**Environment:** Python 3.12.16, Ruff 0.17.8
+**Environment:** Python 3.12.16, Ruff 0.17.8. The dev venv is kept on Python
+3.12: upstream RocketPy v1.14 supports Python <= 3.14, and on Python 3.15
+`dill` cannot pickle code objects (`co_lnotab` was removed), which breaks
+unrelated serialization and Monte-Carlo-parallel tests. A 2026-12-19 attempt to
+run the suite on 3.15.2 left those 29 environment failures and no throttle-core
+failures; the venv was therefore restored to 3.12.16, the interpreter used for
+the golden fixtures.
 
 > **Data caveat:** real Prayag hot-fire data and qualified vehicle mass-property
 > configurations are not available in this repository. All engine maps,
@@ -29,6 +35,9 @@ Weeks 1–3:
   configurations;
 - adapted/verified legacy print and basic flight-plot paths for throttleable
   flights, including energy, center-of-pressure and stability plots;
+- WP2 hover acceptance: a fixed weight-matched throttle holds altitude and
+  vertical speed over 10 s in both 3-DOF and 6-DOF
+  (`test_hover_weight_matched_throttle_holds_altitude_3dof_and_6dof`);
 - golden legacy regression fixtures generated from the pristine v1.14.0 commit.
 
 Legacy motors remain on their original code paths. The full existing test suite
@@ -47,7 +56,7 @@ Command:
 Result:
 
 ```text
-2913 passed, 62 skipped, 471 warnings in 136.44s (0:02:16)
+2914 passed, 62 skipped, 471 warnings in 144.21s (0:02:24)
 ```
 
 The warnings are the existing RocketPy suite's numerical/matplotlib/optional
@@ -158,7 +167,7 @@ of usable propellant (numerically zero for the analytic profile bookkeeping).
 3-DOF sizing benchmark from the same demo run:
 
 ```text
-5 runs: median 0.0090 s, max 0.0094 s (target < 0.2 s)
+5 runs: median 0.0092 s, max 0.0096 s (target < 0.2 s)
 ```
 
 Demo outputs:
@@ -201,6 +210,7 @@ This demonstrates the hoverslam/ballast warning path. Report:
 | Engine model fitted to available hot-fire data | PASS WITH DATA CAVEAT | Full fit/validation pipeline and reports committed; only synthetic placeholder hot-fire data is available |
 | Profile/motor/live-property unit tests and propellant closure | PASS | Full suite; closure < 0.1% in integration tests and demo |
 | 3-DOF and 6-DOF burn/coast/restart completes in air | PASS | Demo table above; same code path and profile |
+| WP2 hover acceptance (weight-matched throttle holds 10 s) | PASS | `test_hover_weight_matched_throttle_holds_altitude_3dof_and_6dof`: \|Δz\| ≤ 0.2 m and \|vz\| ≤ 0.05 m/s over 10 s in both modes |
 | Exhaustion truncation and unpowered continuation | PASS | `test_propellant_exhaustion_mid_burn_truncates_thrust_and_continues_unpowered` |
 | 2.5 kN / 20% floor feasibility reported | PASS | `feasibility_report.md`, including flagged 25 kg case |
 | Demo, design note and validation report | PASS | `scripts/demo_throttle_core.py`; `docs/design/throttle-and-landing.md`; this report |

@@ -614,3 +614,108 @@ def test_feasibility_checks_load_three_engine_configs_and_report_limits():
     assert result_2500_heavy["feasible"] is False
     assert result_2500_heavy["can_support_weight"] is False
     assert "maximum thrust" in result_2500_heavy["message"]
+
+
+def test_hover_weight_matched_throttle_holds_altitude_3dof_and_6dof():
+    """WP2 acceptance: a fixed weight-matched throttle hovers for 10 s.
+
+    The flight starts already off the rail (``initial_solution`` skips the rail
+    phases) at 1000 m with zero velocity, so this is a genuine free-flight
+    hover rather than a rail-constrained balance.  The test engine map is
+    deliberately chosen so the 10 s burn changes the vehicle mass by only
+    ~0.02 kg (the Isp is unphysical; this test checks hover dynamics and mass
+    bookkeeping, not engine performance).  With exit area 0 the thrust is
+    altitude-independent, leaving propellant burn and the gravity gradient as
+    the only drift sources; both are orders of magnitude below the pass
+    thresholds.  The commanded throttle carries a 1e-9 relative excess over
+    exact weight balance so the first solver step has strictly positive
+    acceleration (exact balance can produce a spurious apogee event from
+    round-off); that excess adds <1e-6 m of altitude drift over the run.
+    """
+    engine = make_engine(
+        vacuum_thrust=[400.0, 1000.0, 2000.0],
+        mass_flow_rate=[0.0005, 0.00125, 0.0025],
+        exit_area=0.0,
+    )
+    motor = make_motor(engine=engine, dry_mass=20.0, propellant_initial_mass=30.0)
+    rocket = make_rocket(motor, mass=100.0, power_on_drag=0.0, power_off_drag=0.0)
+    z0 = 1000.0
+    gravity = make_env().gravity.get_value_opt(z0)
+    initial_mass = rocket.mass + motor.dry_mass + motor.propellant_initial_mass
+    # This map is exactly F_vac(u) = 2000 u and mdot(u) = 0.0025 u.
+    u_hover = initial_mass * gravity / 2000.0 * (1.0 + 1e-9)
+    assert engine.min_throttle < u_hover < engine.max_throttle
+    # WP1 analytic-hover check: the weight-matched command balances weight.
+    assert engine.thrust(u_hover, 101325.0) == pytest.approx(
+        initial_mass * gravity * (1.0 + 1e-9), rel=1e-12
+    )
+
+    # The cut-off command sits past the hover window so the profile stays a
+    # finite on-segment; an open-ended "on forever" schedule would instead be
+    # truncated by usable-propellant bookkeeping far beyond this flight.
+    profile = ThrottleProfile.from_commands(
+        [(0.0, True, u_hover), (10.5, False, 0.0)],
+        engine,
+        usable_propellant=motor.usable_propellant,
+    )
+    assert not profile.propellant_exhausted
+    assert profile.exhaustion_time is None
+
+    initial_solution = [
+        0.0,
+        0.0,
+        0.0,
+        z0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+    ]
+    expected_mdot = engine.mass_flow_rate(u_hover)
+    results = {}
+    for mode in ("3 DOF", "6 DOF"):
+        flight = make_flight(
+            profile,
+            rocket,
+            simulation_mode=mode,
+            max_time=10.0,
+            initial_solution=initial_solution,
+        )
+        nodes = np.asarray(flight.solution_array)
+        assert np.all(np.isfinite(nodes))
+        assert float(flight.t_final) == pytest.approx(10.0, rel=1e-12)
+        altitude = nodes[:, 3]
+        vertical_speed = nodes[:, 6]
+        assert np.all(np.abs(altitude - z0) <= 0.2)
+        assert np.all(np.abs(vertical_speed) <= 0.05)
+        assert np.all(flight.engine_on(nodes[:, 0]) == 1.0)
+        assert flight.propellant_exhausted is False
+        assert flight.exhaustion_time is None
+        t_final = float(flight.t_final)
+        np.testing.assert_allclose(
+            flight.propellant_mass(t_final),
+            motor.propellant_initial_mass - expected_mdot * t_final,
+            rtol=1e-9,
+        )
+        for time in (0.0, 5.0, t_final):
+            assert flight.net_thrust(time) == pytest.approx(2000.0 * u_hover, rel=1e-9)
+            assert flight.vehicle_mass(time) == pytest.approx(
+                rocket.total_mass_at(time, profile), abs=1e-9
+            )
+        results[mode] = (
+            float(flight.z(t_final)),
+            float(flight.vz(t_final)),
+            float(flight.e0(t_final)),
+        )
+
+    # Symmetric vertical hover: 3-DOF and 6-DOF must agree.
+    assert results["3 DOF"][0] == pytest.approx(results["6 DOF"][0], abs=1e-6)
+    assert results["3 DOF"][1] == pytest.approx(results["6 DOF"][1], abs=1e-6)
+    for mode, (_z, _vz, e0) in results.items():
+        assert e0 == pytest.approx(1.0, abs=1e-6), mode
