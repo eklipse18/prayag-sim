@@ -156,9 +156,11 @@ class _FlightPrints:
         if getattr(self.flight, "_is_throttleable", False):
             t_depart = self.flight.out_of_rail_time
             pressure = self.flight.env.pressure.get_value_opt(self.flight.z(t_depart))
-            thrust = self.flight.throttle_profile.thrust_at(t_depart, pressure)
+            thrust = self.flight.propulsion_source.thrust_at(t_depart, pressure)
             weight = (
-                self.flight.rocket.total_mass_at(t_depart, self.flight.throttle_profile)
+                self.flight.rocket.total_mass_at(
+                    t_depart, self.flight.propulsion_source
+                )
                 * 9.80665
             )
             thrust_to_weight = thrust / weight

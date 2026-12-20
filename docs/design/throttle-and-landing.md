@@ -334,3 +334,170 @@ Phase 2 should start from this plant and replace only the command source:
 The time-node and post-processing approach demonstrated here is directly
 extensible to sampled controllers. The regression corpus and CI workflow guard
 legacy behaviour during those changes.
+
+## 11. WP3: per-flight sampled control (implemented)
+
+WP3 replaces the immutable scripted `ThrottleProfile` as an *option* with a
+per-flight, time-addressable control state fed by a sampled guidance function
+through bounded, rate-limited and lagged actuators. The scripted path, legacy
+motors and the legacy air-brake `_Controller` path are untouched and remain
+bit-identical (golden regression guards them).
+
+### 11.1 Public API
+
+```python
+from rocketpy import Actuator, Controller
+
+controller = Controller(
+    guidance_function,  # 6/7/8-arg sampled function
+    sampling_rate,  # Hz, finite and positive
+    actuators,  # {"throttle": Actuator(...), ...}; templates cloned per flight
+    initial_observed_variables=None,
+    name="Controller",
+)
+rocket.add_controller(controller)  # stored in rocket._flight_controllers
+flight = Flight(rocket=..., throttle_profile=None)  # exactly one command source
+```
+
+Guidance signature (same 6/7/8-argument convenience shim as `_Controller`):
+
+```text
+(time, sampling_rate, state_vector, state_history, observed_variables,
+ controls, [sensors, [environment]])
+```
+
+`controls` is the per-flight `FlightControls` object. Guidance writes
+`controls.ignition`, `controls.throttle`, `controls.gimbal_x`,
+`controls.gimbal_y` and optional `controls.rcs_torque`, and may read achieved
+state (`controls.achieved_throttle`, ...) and remaining propellant
+(`controls.propellant_mass_at(t)`) for feedback. A non-`None` return value is
+appended to `observed_variables`.
+
+`Flight` accepts exactly one command source for a `ThrottleableMotor`:
+`throttle_profile` (scripted) **or** one attached `Controller`. Both, neither,
+more than one controller, a controller on a legacy motor, or
+`time_overshoot=True` on a controller flight raise `ValueError` at
+construction.
+
+### 11.2 Definition vs per-flight runtime
+
+`Controller` is a stateless definition. Each `Flight` calls
+`definition._bind(engine, usable_propellant)`, which creates fresh
+`Actuator` instances (templates are cloned), a fresh `FlightControls` and a
+fresh `observed_variables` list (deep-copied from
+`initial_observed_variables`). The definition is never mutated, so repeated
+flights and fresh rockets sharing one controller cannot leak control state.
+
+### 11.3 Actuator model
+
+`Actuator(limits=(min, max), max_rate=None, tau=0.0, quantization=None,
+initial_value=None, name="Actuator")` advances once per control tick by
+`step(command, dt)`. The order of operations is fixed:
+
+1. saturate the commanded target to `limits`;
+2. quantize the target to the nearest multiple of `quantization`
+   (half-away-from-zero), then saturate again;
+3. exact zero-order-hold first-order lag
+   `x <- x + (target - x) * (1 - exp(-dt / tau))`; `tau = 0` snaps to target;
+4. hard slew-rate clamp on the output, `|x_new - x_old| <= max_rate * dt`
+   (final, so the physical bound can never be exceeded);
+5. final saturation to `limits`.
+
+`dt = 0` produces no movement unless `tau = 0` (snap). The first commit of a
+flight uses `dt = 0`, so a lagged actuator starts from its initial value and
+the lag is meaningful from ignition. Invalid configurations (non-finite
+values, `tau < 0`, `max_rate <= 0`, `quantization <= 0`, `min > max`) raise
+`ValueError`. Defaults: throttle limits are the engine's
+`[min_throttle, max_throttle]` (validated to lie inside the engine map);
+ignition is `[0, 1]` with the engine effectively on when the achieved value is
+`>= 0.5`; gimbal channels are unbounded until WP4 adds real authority.
+
+### 11.4 FlightControls timeline and tick commit
+
+`FlightControls` owns all mutable control state for one flight and implements
+the same time-addressable source protocol as `ThrottleProfile` (`engine`,
+`throttle_at`, `on_at`, `mass_flow_at`, `thrust_at`, `vacuum_thrust_at`,
+`isp_vacuum_at`, `propellant_mass_at`, `propellant_used_at`, `boundaries`,
+`on_segments`, `last_on_time`, `propellant_exhausted`, `exhaustion_time`), so
+the Phase-1 plant consumes it unchanged. The effective propulsion timeline is
+stored as piecewise-constant segments with exact prefix propellant sums and is
+queried by bisect: RHS evaluation is a pure read-only lookup, safe under
+`post_processing=True` and for arbitrary post-flight queries.
+
+Each tick (`commit(time)`):
+
+1. advances the actuator bank by the tick interval (`dt`), producing achieved
+   `ignition`/`throttle`/gimbal/RCS values;
+2. detects exhaustion that landed exactly on the tick (from the previous
+   look-ahead horizon) and latches it;
+3. completes any pending delayed transition due at this tick (ignition uses
+   the throttle latched at the commanding tick);
+4. resolves the desired on/off state against the engine-delay state machine
+   and appends the effective segment for this tick;
+5. looks ahead one control period, materializing mid-tick transitions and
+   exhaustion into the timeline and returning them as event times;
+6. records one log row (time, commanded and achieved channels, effective on,
+   applied throttle, mass flow, propellant used).
+
+Achieved values are zero-order-held until the next tick. Guidance runs before
+`commit`, so within a tick guidance sees the previous tick's achieved state.
+
+### 11.5 Engine-delay state machine
+
+Let `S` be the effective on/off state, `D` the desired state and `pending` a
+scheduled future transition. At each tick:
+
+- `D == S`, no pending: stay; while on, the achieved throttle applies from
+  the tick (throttle changes while on take effect immediately, including
+  during a pending shutdown).
+- `D != S`, no pending: schedule the transition at `tick + delay`
+  (`ignition_delay_s` for on, `shutdown_delay_s` for off). The ignition
+  throttle is latched at the commanding tick.
+- `D == pending.target`: keep the pending transition (repeated commands do
+  not restart the delay).
+- `D != pending.target`: the new command supersedes the pending transition.
+  If `D == S` it is simply cancelled; otherwise a fresh transition is
+  scheduled from this tick. No configuration raises a mid-flight error.
+
+Zero-delay transitions apply immediately at the commanding tick.
+
+### 11.6 Mid-tick events and solver integration
+
+`commit` exposes discontinuity times (delayed ignition/shutdown, exhaustion)
+that fall strictly inside the next control period. `Flight` inserts empty
+solver-stop `TimeNode`s at those sorted, deduplicated times after the current
+tick, refreshes the current node bound (including the LSODA integrator bound)
+and restarts the solver, so no ODE step ever crosses a propulsion
+discontinuity. Events coinciding with ticks or phase bounds are deduplicated
+against existing nodes. Ticks lie on the absolute grid `i / sampling_rate`
+(including phase boundaries within 1e-9), across rail, 3-DOF and 6-DOF
+phases; the legacy `_controllers` list is not used. A tick at the final node
+time is not executed (matching legacy controller behaviour).
+
+### 11.7 Outputs and logging
+
+For controller flights `Flight` exposes (in addition to the Phase-1
+throttleable outputs, where `throttle` is the **achieved/applied** throttle):
+
+- `flight.controls` — the per-flight `FlightControls`;
+- `flight.control_log` / `flight.controls.to_arrays()` — per-tick table with
+  columns `time`, `commanded_*`, `achieved_*`, `engine_on`,
+  `throttle_applied`, `mass_flow_rate`, `propellant_used`;
+- `flight.controls_at(t)`, `flight.commanded_throttle`, `flight.gimbal_x`,
+  `flight.gimbal_y`, `flight.commanded_gimbal_x`,
+  `flight.commanded_gimbal_y`;
+- `flight.controller_observed_variables`.
+
+`flight.throttle_profile` stays `None` for controller flights;
+`flight.propulsion_source` is the active source for both paths. Propellant
+exhaustion state is synchronized from the controls at `finalize(t_final)`,
+which trims speculative look-ahead segments beyond the simulated end and
+reverts exhaustion scheduled after it. Output sampling adds segment
+boundaries (and one-ULP pre-boundary samples) for the propulsion Functions,
+and pre-tick samples only where discrete commanded/achieved control values
+change, limiting Function node growth at high sampling rates.
+
+Gimbal and RCS commands are plumbed, actuated (where configured), logged and
+exposed as outputs, but produce **no forces or moments** until WP4 adds the
+physics. Serialization (`to_dict`/`from_dict`) is unchanged; controller state
+is not persisted.

@@ -1,9 +1,13 @@
+from copy import deepcopy
 from inspect import signature
+import math
 from typing import Iterable
 
 from rocketpy.tools import from_hex_decode, to_hex_encode
 
 from ..prints.controller_prints import _ControllerPrints
+from .actuator import Actuator
+from .flight_controls import ACTUATOR_CHANNELS, FlightControls
 
 
 class _Controller:
@@ -276,3 +280,235 @@ class _Controller:
             obj, "_interactive_objects_hash", data.get("_interactive_objects_hash", [])
         )
         return obj
+
+
+class Controller:
+    """Reusable definition of a sampled throttle/gimbal guidance controller.
+
+    A ``Controller`` is a stateless definition attached to a
+    :class:`~rocketpy.rocket.rocket.Rocket` with
+    :meth:`Rocket.add_controller <rocketpy.rocket.rocket.Rocket.add_controller>`.
+    Every :class:`~rocketpy.simulation.flight.Flight` creates a fresh runtime
+    binding with fresh actuator instances and fresh ``observed_variables``, so
+    repeated flights and Monte Carlo runs cannot leak control state.
+
+    Parameters
+    ----------
+    guidance_function : callable
+        Called once per control tick.  It may take 6, 7 or 8 positional
+        arguments, mirroring the existing controller adapter:
+        ``(time, sampling_rate, state, state_history, observed_variables,
+        controls, [sensors, [environment]])``.  ``controls`` is a per-flight
+        :class:`~rocketpy.control.flight_controls.FlightControls` object:
+        assign ``controls.ignition``, ``controls.throttle``,
+        ``controls.gimbal_x``, ``controls.gimbal_y`` or
+        ``controls.rcs_torque`` to request commands, and read achieved state or
+        remaining propellant for feedback.  The function's return value, when
+        not ``None``, is appended to ``observed_variables``.
+    sampling_rate : float
+        Control tick rate in Hz.  Must be finite and positive; continuous-time
+        controllers are not supported in this phase.
+    actuators : mapping of str to Actuator
+        Actuator definitions for command channels (``ignition``, ``throttle``,
+        ``gimbal_x``, ``gimbal_y``).  Omitted channels use the defaults of
+        :class:`~rocketpy.control.flight_controls.FlightControls`.  Definitions
+        are cloned when a flight binds them.
+    initial_observed_variables : object, optional
+        Optional initial value placed as the first entry of each flight's
+        ``observed_variables`` list.  It is deep-copied per flight.
+    name : str, optional
+        Human-readable controller name.
+    """
+
+    _CHANNELS = ACTUATOR_CHANNELS
+
+    def __init__(
+        self,
+        guidance_function,
+        sampling_rate,
+        actuators,
+        initial_observed_variables=None,
+        name="Controller",
+    ):
+        if not callable(guidance_function):
+            raise ValueError("guidance_function must be callable.")
+        try:
+            rate = float(sampling_rate)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                "sampling_rate must be a finite positive number, got "
+                f"{sampling_rate!r}."
+            ) from error
+        if not math.isfinite(rate) or rate <= 0:
+            raise ValueError(
+                "sampling_rate must be a finite positive number, got "
+                f"{sampling_rate!r}."
+            )
+        if actuators is not None:
+            if not hasattr(actuators, "items"):
+                raise ValueError(
+                    "actuators must be a mapping of channel name to Actuator."
+                )
+            resolved = {}
+            for channel, actuator in actuators.items():
+                if channel not in self._CHANNELS:
+                    raise ValueError(
+                        f"Unknown actuator channel {channel!r}; expected one of "
+                        f"{self._CHANNELS}."
+                    )
+                if not isinstance(actuator, Actuator):
+                    raise ValueError(
+                        f"Actuator for channel {channel!r} must be an Actuator "
+                        "instance."
+                    )
+                resolved[channel] = actuator
+            actuators = resolved
+        else:
+            actuators = {}
+
+        self.guidance_function = guidance_function
+        self.sampling_rate = rate
+        self.actuators = actuators
+        self.initial_observed_variables = initial_observed_variables
+        self.name = str(name)
+        # Validate the argument count/adaptation immediately so invalid
+        # definitions are rejected at construction.
+        self._adapted_guidance = self._adapt_guidance_function(guidance_function)
+
+    @staticmethod
+    def _adapt_guidance_function(guidance_function):
+        """Wrap 6/7-argument guidance functions to the 8-argument form."""
+        sig = signature(guidance_function)
+        try:
+            parameter_count = len(sig.parameters)
+        except (TypeError, ValueError):
+            parameter_count = 0
+        if parameter_count == 6:
+
+            def adapted(
+                time,
+                sampling_rate,
+                state_vector,
+                state_history,
+                observed_variables,
+                controls,
+                sensors,
+                environment,
+            ):
+                return guidance_function(
+                    time,
+                    sampling_rate,
+                    state_vector,
+                    state_history,
+                    observed_variables,
+                    controls,
+                )
+
+        elif parameter_count == 7:
+
+            def adapted(
+                time,
+                sampling_rate,
+                state_vector,
+                state_history,
+                observed_variables,
+                controls,
+                sensors,
+                environment,
+            ):
+                return guidance_function(
+                    time,
+                    sampling_rate,
+                    state_vector,
+                    state_history,
+                    observed_variables,
+                    controls,
+                    sensors,
+                )
+
+        elif parameter_count == 8:
+            adapted = guidance_function
+        else:
+            raise ValueError(
+                "The guidance function must have 6, 7, or 8 arguments. The "
+                "arguments must be in the following order: (time, sampling_rate, "
+                "state_vector, state_history, observed_variables, controls, "
+                "sensors, environment). Supported signatures: 6 parameters (no "
+                "sensors, no environment), 7 parameters (with sensors, no "
+                "environment), or 8 parameters (with sensors and environment)."
+            )
+        return adapted
+
+    @property
+    def is_continuous(self):
+        """Whether this controller runs continuously (always False here)."""
+        return False
+
+    def _bind(self, engine, usable_propellant):
+        """Create a fresh per-flight runtime binding."""
+        controls = FlightControls(
+            engine=engine,
+            usable_propellant=usable_propellant,
+            actuators=self.actuators,
+            sampling_rate=self.sampling_rate,
+            name=f"{self.name} Controls",
+        )
+        observed_variables = []
+        if self.initial_observed_variables is not None:
+            observed_variables.append(deepcopy(self.initial_observed_variables))
+        return _ControllerRuntime(
+            definition=self,
+            controls=controls,
+            observed_variables=observed_variables,
+        )
+
+    def __str__(self):
+        return (
+            f"Controller '{self.name}' sampled at {self.sampling_rate:g} Hz "
+            "(throttle/flight controls)."
+        )
+
+    def __repr__(self):
+        return (
+            f"<Controller(name={self.name!r}, "
+            f"sampling_rate={self.sampling_rate}, actuators={tuple(self.actuators)})>"
+        )
+
+
+class _ControllerRuntime:
+    """Per-flight binding of a public :class:`Controller` definition."""
+
+    _is_flight_controls_runtime = True
+
+    def __init__(self, definition, controls, observed_variables):
+        self.definition = definition
+        self.controls = controls
+        self.sampling_rate = definition.sampling_rate
+        self.name = definition.name
+        self.observed_variables = observed_variables
+        self._guidance = definition._adapted_guidance
+
+    @property
+    def is_continuous(self):
+        return False
+
+    def __call__(self, time, state_vector, state_history, sensors, environment):
+        result = self._guidance(
+            time,
+            self.sampling_rate,
+            state_vector,
+            state_history,
+            self.observed_variables,
+            self.controls,
+            sensors,
+            environment,
+        )
+        if result is not None:
+            self.observed_variables.append(result)
+        return self.controls.commit(time)
+
+    def __repr__(self):
+        return (
+            f"<ControllerRuntime(name={self.name!r}, "
+            f"sampling_rate={self.sampling_rate})>"
+        )

@@ -8,7 +8,7 @@ from typing import Iterable
 
 import numpy as np
 
-from rocketpy.control.controller import _Controller
+from rocketpy.control.controller import Controller, _Controller
 from rocketpy.exceptions import (
     InvalidInertiaError,
     InvalidParameterError,
@@ -370,6 +370,7 @@ class Rocket:
         # Parachute, Aerodynamic, Buttons, Controllers, Sensor data initialization
         self.parachutes = []
         self._controllers = []
+        self._flight_controllers = []
         self.air_brakes = []
         self.sensors = Components()
         self.aerodynamic_surfaces = Components()
@@ -1523,6 +1524,28 @@ class Rocket:
             self._controllers.extend(controllers)
         except TypeError:
             self._controllers.append(controllers)
+
+    def add_controller(self, controller):
+        """Attach a sampled flight-guidance :class:`Controller` definition.
+
+        The definition is stateless; each :class:`Flight` creates a fresh
+        runtime binding (actuators and observed variables) when it starts.
+
+        Parameters
+        ----------
+        controller : Controller
+            Throttle/gimbal guidance controller definition.
+
+        Returns
+        -------
+        None
+        """
+        if not isinstance(controller, Controller):
+            raise TypeError(
+                "controller must be a rocketpy.control.Controller instance, "
+                f"got {type(controller).__name__}."
+            )
+        self._flight_controllers.append(controller)
 
     def add_tail(
         self, top_radius, bottom_radius, length, position, radius=None, name="Tail"

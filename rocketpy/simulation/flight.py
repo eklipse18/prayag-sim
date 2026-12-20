@@ -1,4 +1,5 @@
 # pylint: disable=too-many-lines
+import bisect
 import logging
 import math
 import warnings
@@ -510,7 +511,11 @@ class Flight:
     # Defaults keep decoded/legacy flights working without the optional
     # throttleable-engine attributes in older saved files.
     _is_throttleable = False
+    _is_flight_controlled = False
     throttle_profile = None
+    propulsion_source = None
+    controls = None
+    _flight_runtime_controller = None
     propellant_exhausted = False
     exhaustion_time = None
 
@@ -661,31 +666,77 @@ class Flight:
         self.simulation_mode = simulation_mode
         self.ode_solver = ode_solver
 
-        # Phase 1 throttleable-engine path.  Legacy motors are untouched.
+        # Phase 1/3 throttleable-engine path.  Legacy motors are untouched.
         self.throttle_profile = throttle_profile
         self._is_throttleable = isinstance(self.rocket.motor, ThrottleableMotor)
+        self.propulsion_source = None
+        self.controls = None
+        self._flight_runtime_controller = None
+        self._is_flight_controlled = False
+        attached_controllers = list(
+            getattr(self.rocket, "_flight_controllers", []) or []
+        )
+        if len(attached_controllers) > 1:
+            raise ValueError(
+                "At most one Controller may be attached to a rocket for a "
+                f"flight; found {len(attached_controllers)}."
+            )
         if self._is_throttleable:
-            if throttle_profile is None:
+            if throttle_profile is not None and attached_controllers:
                 raise ValueError(
-                    "A ThrottleProfile must be passed as throttle_profile when "
-                    "simulating a rocket with a ThrottleableMotor."
+                    "A ThrottleableMotor flight requires exactly one propulsion "
+                    "command source: pass throttle_profile or attach a "
+                    "Controller, not both."
                 )
-            self.rocket.motor._validate_profile(throttle_profile)
+            if throttle_profile is None and not attached_controllers:
+                raise ValueError(
+                    "A ThrottleableMotor flight requires exactly one propulsion "
+                    "command source: pass throttle_profile or attach a "
+                    "Controller with Rocket.add_controller()."
+                )
             if equations_of_motion == "solid_propulsion":
                 raise ValueError(
                     "equations_of_motion='solid_propulsion' (legacy u_dot path) "
                     "does not support ThrottleableMotor. Use 'standard' with "
                     "6 DOF or 3 DOF instead."
                 )
-        elif throttle_profile is not None:
-            raise ValueError(
-                "throttle_profile is only supported for rockets using a "
-                "ThrottleableMotor."
-            )
+            if attached_controllers:
+                if time_overshoot is not False:
+                    raise ValueError(
+                        "Controller-driven flights require time_overshoot=False "
+                        "so control ticks and mid-tick propulsion events stop "
+                        "the ODE solver exactly."
+                    )
+                controller_definition = attached_controllers[0]
+                runtime = controller_definition._bind(
+                    self.rocket.motor.engine,
+                    self.rocket.motor.usable_propellant,
+                )
+                self._flight_runtime_controller = runtime
+                self.controls = runtime.controls
+                self.propulsion_source = self.controls
+                self._is_flight_controlled = True
+                # Keep the scripted-profile attribute only for the scripted
+                # path; controller flights expose the per-flight controls.
+                self.throttle_profile = None
+            else:
+                self.rocket.motor._validate_profile(throttle_profile)
+                self.propulsion_source = throttle_profile
+        else:
+            if throttle_profile is not None:
+                raise ValueError(
+                    "throttle_profile is only supported for rockets using a "
+                    "ThrottleableMotor."
+                )
+            if attached_controllers:
+                raise ValueError(
+                    "Controller-driven flights require a rocket using a "
+                    "ThrottleableMotor."
+                )
         self.propellant_exhausted = bool(
-            getattr(throttle_profile, "propellant_exhausted", False)
+            getattr(self.propulsion_source, "propellant_exhausted", False)
         )
-        self.exhaustion_time = getattr(throttle_profile, "exhaustion_time", None)
+        self.exhaustion_time = getattr(self.propulsion_source, "exhaustion_time", None)
 
         # Controller initialization
         self.__init_controllers()
@@ -728,10 +779,10 @@ class Flight:
         properties remain in the profile-aware :class:`Rocket` helpers.
         """
         pressure = self.env.pressure.get_value_opt(z)
-        profile = self.throttle_profile
+        source = self.propulsion_source
         return (
-            profile.thrust_at(t, pressure),
-            profile.mass_flow_at(t),
+            source.thrust_at(t, pressure),
+            source.mass_flow_at(t),
             pressure,
         )
 
@@ -783,6 +834,8 @@ class Flight:
                     callback(self)
 
                 self.__process_sensors_and_controllers_at_current_node(node, phase)
+                if self._flight_runtime_controller is not None:
+                    self.__insert_flight_control_events(node, phase, node_index)
 
                 if self.__check_and_handle_parachute_triggers(
                     node, phase, phase_index, node_index
@@ -826,6 +879,10 @@ class Flight:
                         phase.derivative(self.t, self.y_sol, post_processing=True)
 
         self.t_final = self.t
+        if self._flight_runtime_controller is not None:
+            self.controls.finalize(self.t_final)
+            self.propellant_exhausted = bool(self.controls.propellant_exhausted)
+            self.exhaustion_time = self.controls.exhaustion_time
         self.__transform_pressure_signals_lists_to_functions()
         if self._controllers:
             # cache post process variables
@@ -855,6 +912,8 @@ class Flight:
             phase.time_nodes.add_controllers(
                 self._controllers, phase.t, phase.time_bound
             )
+            if self._flight_runtime_controller is not None:
+                self.__add_flight_controller_nodes(phase)
 
         # Add last time node
         phase.time_nodes.add_node(phase.time_bound, [], [], [])
@@ -875,7 +934,7 @@ class Flight:
         # ignition, throttle changes, cut-off and exhaustion so no step spans
         # a discontinuity in thrust, mass flow or mass properties.
         if self._is_throttleable:
-            for t_transition in self.throttle_profile.boundaries:
+            for t_transition in self.propulsion_source.boundaries:
                 if phase.t < t_transition < phase.time_bound:
                     phase.time_nodes.add_node(t_transition, [], [], [])
 
@@ -887,6 +946,25 @@ class Flight:
         if phase.clear:
             phase.time_nodes[0].parachutes = []
             phase.time_nodes[0].callbacks = []
+
+    def __add_flight_controller_nodes(self, phase):
+        """Add runtime controller nodes on the absolute control tick grid.
+
+        Unlike the legacy controller adapter, a tick coinciding with a phase
+        boundary is included with a small tolerance so rail/phase transitions
+        never skip or duplicate the boundary sample.
+        """
+        runtime = self._flight_runtime_controller
+        rate = runtime.sampling_rate
+        step = 1.0 / rate
+        tol = 1e-9
+        first = max(0, math.ceil((phase.t - tol) / step))
+        last = math.floor((phase.time_bound + tol) / step)
+        for index in range(first, last + 1):
+            # Use division so tick times lie on the documented i / rate grid.
+            phase.time_nodes.list.append(
+                phase.time_nodes.TimeNode(index / rate, [], [runtime], [])
+            )
 
     def __process_sensors_and_controllers_at_current_node(self, node, phase):
         """Process sensors and controllers at the current node.
@@ -903,13 +981,59 @@ class Flight:
             self.__measure_sensors(node._component_sensors, u_dot)
 
         for controller in node._controllers:
+            controller_time = (
+                node.t
+                if getattr(controller, "_is_flight_controls_runtime", False)
+                else self.t
+            )
             controller(
-                self.t,
+                controller_time,
                 self.y_sol,
                 self.solution,
                 self.sensors,
                 self.env,
             )
+
+    def __insert_flight_control_events(self, node, phase, node_index):
+        """Insert solver-stop time nodes for newly scheduled control events.
+
+        ``FlightControls.commit`` exposes delayed ignition/shutdown and
+        propellant-exhaustion times that fall inside the next control period.
+        Those discontinuities must not be crossed inside one ODE step.  This
+        helper inserts empty time nodes at any such time strictly after the
+        current node and strictly before the phase bound, then refreshes the
+        current node's time bound (including the LSODA integrator bound).
+        """
+        events = self._flight_runtime_controller.controls.take_new_events()
+        if not events:
+            return
+        time_tol = 1e-9
+        inserted = False
+        nodes = phase.time_nodes.list
+        for event_time in sorted(set(float(t) for t in events)):
+            if event_time <= node.t + time_tol:
+                continue
+            if event_time >= phase.time_bound - time_tol:
+                # The phase-bound node already stops the solver there.
+                continue
+            if any(abs(existing.t - event_time) <= time_tol for existing in nodes):
+                continue
+            new_node = phase.time_nodes.TimeNode(event_time, [], [], [])
+            times = [existing.t for existing in nodes]
+            position = bisect.bisect_right(times, event_time)
+            if position <= node_index:
+                position = node_index + 1
+            nodes.insert(position, new_node)
+            inserted = True
+        if inserted:
+            node.time_bound = phase.time_nodes[node_index + 1].t
+            phase.solver.t_bound = node.time_bound
+            if self.__is_lsoda:
+                phase.solver._lsoda_solver._integrator.rwork[0] = phase.solver.t_bound
+                phase.solver._lsoda_solver._integrator.call_args[4] = (
+                    phase.solver._lsoda_solver._integrator.rwork
+                )
+            phase.solver.status = "running"
 
     def __measure_sensors(self, component_sensors, u_dot, t=None, y_sol=None):
         """Measure sensors with the given state and derivative.
@@ -1963,7 +2087,7 @@ class Flight:
         # Retrieve important quantities
         # Mass
         if self._is_throttleable:
-            total_mass_at_t = self.rocket.total_mass_at(t, self.throttle_profile)
+            total_mass_at_t = self.rocket.total_mass_at(t, self.propulsion_source)
         else:
             total_mass_at_t = self.rocket.total_mass.get_value_opt(t)
 
@@ -2071,7 +2195,7 @@ class Flight:
         # Positions along the rocket axis, from the center of dry mass
         rocket = self.rocket
         if self._is_throttleable:
-            profile = self.throttle_profile
+            profile = self.propulsion_source
             mass = rocket.total_mass_at(t, profile)
             z_cm = -rocket.com_to_cdm_at(t, profile)
             inertia_tensor = rocket.get_inertia_tensor_at_time(t, profile)
@@ -2534,7 +2658,7 @@ class Flight:
 
         # Mass and transformation
         if self._is_throttleable:
-            total_mass = self.rocket.total_mass_at(t, self.throttle_profile)
+            total_mass = self.rocket.total_mass_at(t, self.propulsion_source)
         else:
             total_mass = self.rocket.total_mass.get_value_opt(t)
         K = Matrix.transformation(e)
@@ -2774,7 +2898,7 @@ class Flight:
         # Retrieve necessary quantities
         ## Rocket mass
         if self._is_throttleable:
-            profile = self.throttle_profile
+            profile = self.propulsion_source
             total_mass = self.rocket.total_mass_at(t, profile)
             total_mass_dot = self.rocket.total_mass_flow_rate_at(t, profile)
             total_mass_ddot = self.rocket.total_mass_second_derivative_at(t, profile)
@@ -3326,7 +3450,7 @@ class Flight:
         actual thrust force experienced by the rocket. It may be corrected
         with the atmospheric pressure if a reference pressure is defined."""
         if self._is_throttleable:
-            profile = self.throttle_profile
+            profile = self.propulsion_source
             pressure = self.env.pressure
             return [
                 (t, profile.thrust_at(t, pressure.get_value_opt(self.z(t))))
@@ -3353,10 +3477,10 @@ class Flight:
         cut-off/discontinuity instead of smearing it over the preceding
         adaptive step.
         """
-        if self.throttle_profile is None:
+        if self.propulsion_source is None:
             return np.asarray(self.time, dtype=float)
         times = {float(t) for t in self.time}
-        for boundary in self.throttle_profile.boundaries:
+        for boundary in self.propulsion_source.boundaries:
             time = float(boundary)
             if 0.0 <= time <= self.t_final:
                 times.add(time)
@@ -3366,16 +3490,22 @@ class Flight:
 
     @funcify_method("Time (s)", "Throttle Command (-)", "linear", "constant")
     def throttle(self):
-        """Commanded throttle fraction (0 when off) as a Function of time."""
+        """Achieved (applied) throttle fraction as a Function of time.
+
+        Zero while the engine is off (including delays and after exhaustion).
+        For controller-driven flights the raw command target is available as
+        :meth:`commanded_throttle` and the actuator log in
+        :attr:`control_log`.
+        """
         self._require_throttleable_output()
-        profile = self.throttle_profile
+        profile = self.propulsion_source
         return [(t, profile.throttle_at(t)) for t in self._profile_output_times]
 
     @funcify_method("Time (s)", "Engine On (-)", "linear", "constant")
     def engine_on(self):
         """Engine firing indicator (1 on, 0 off) as a Function of time."""
         self._require_throttleable_output()
-        profile = self.throttle_profile
+        profile = self.propulsion_source
         return [
             (t, 1.0 if profile.on_at(t) else 0.0) for t in self._profile_output_times
         ]
@@ -3384,22 +3514,121 @@ class Flight:
     def propellant_mass(self):
         """Remaining motor propellant mass (usable + residual) over time."""
         self._require_throttleable_output()
-        profile = self.throttle_profile
+        profile = self.propulsion_source
         return [(t, self.rocket.propellant_mass_at(t, profile)) for t in self.time]
 
     @funcify_method("Time (s)", "Mass Flow Rate (kg/s)", "linear", "zero")
     def mass_flow_rate(self):
         """Positive propellant mass flow rate in kg/s as a Function of time."""
         self._require_throttleable_output()
-        profile = self.throttle_profile
+        profile = self.propulsion_source
         return [(t, profile.mass_flow_at(t)) for t in self._profile_output_times]
 
     @funcify_method("Time (s)", "Vehicle Mass (kg)", "linear", "constant")
     def vehicle_mass(self):
         """Total vehicle mass in kg as a Function of time."""
         self._require_throttleable_output()
-        profile = self.throttle_profile
+        profile = self.propulsion_source
         return [(t, self.rocket.total_mass_at(t, profile)) for t in self.time]
+
+    def _require_controller_output(self):
+        if self.controls is None:
+            raise ValueError(
+                "Controller-driven outputs are only available for flights "
+                "using an attached Controller."
+            )
+
+    @cached_property
+    def _control_output_times(self):
+        """Solution times plus pre-tick samples where discrete controls change."""
+        times = {float(t) for t in self.time}
+        if self.controls is not None:
+            log = self.controls.control_log
+            tick_times = log["time"]
+            if len(tick_times) > 0:
+                signature_columns = (
+                    "commanded_ignition",
+                    "commanded_throttle",
+                    "commanded_gimbal_x",
+                    "commanded_gimbal_y",
+                    "achieved_ignition",
+                    "achieved_throttle",
+                    "achieved_gimbal_x",
+                    "achieved_gimbal_y",
+                )
+                previous = None
+                for index, tick in enumerate(tick_times):
+                    tick = float(tick)
+                    times.add(tick)
+                    current = tuple(log[column][index] for column in signature_columns)
+                    if previous is not None and current != previous:
+                        if tick > 0.0:
+                            times.add(float(np.nextafter(tick, -np.inf)))
+                    previous = current
+        return np.asarray(sorted(times), dtype=float)
+
+    @funcify_method("Time (s)", "Commanded Throttle (-)", "linear", "constant")
+    def commanded_throttle(self):
+        """Commanded throttle target written by guidance (before limits)."""
+        self._require_controller_output()
+        return [
+            (t, self.controls.command_at(t)["throttle"])
+            for t in self._control_output_times
+        ]
+
+    @funcify_method("Time (s)", "Gimbal X (rad)", "linear", "constant")
+    def gimbal_x(self):
+        """Achieved gimbal-x deflection (logged only in this phase)."""
+        self._require_controller_output()
+        return [
+            (t, self.controls.achieved_at(t)["gimbal_x"])
+            for t in self._control_output_times
+        ]
+
+    @funcify_method("Time (s)", "Gimbal Y (rad)", "linear", "constant")
+    def gimbal_y(self):
+        """Achieved gimbal-y deflection (logged only in this phase)."""
+        self._require_controller_output()
+        return [
+            (t, self.controls.achieved_at(t)["gimbal_y"])
+            for t in self._control_output_times
+        ]
+
+    @funcify_method("Time (s)", "Commanded Gimbal X (rad)", "linear", "constant")
+    def commanded_gimbal_x(self):
+        """Commanded gimbal-x deflection (logged only in this phase)."""
+        self._require_controller_output()
+        return [
+            (t, self.controls.command_at(t)["gimbal_x"])
+            for t in self._control_output_times
+        ]
+
+    @funcify_method("Time (s)", "Commanded Gimbal Y (rad)", "linear", "constant")
+    def commanded_gimbal_y(self):
+        """Commanded gimbal-y deflection (logged only in this phase)."""
+        self._require_controller_output()
+        return [
+            (t, self.controls.command_at(t)["gimbal_y"])
+            for t in self._control_output_times
+        ]
+
+    @property
+    def control_log(self):
+        """Per-tick controller log table (dict of numpy arrays)."""
+        self._require_controller_output()
+        return self.controls.control_log
+
+    def controls_at(self, t):
+        """Commanded, achieved and effective control state at time ``t``."""
+        self._require_controller_output()
+        return self.controls.state_at(t)
+
+    @property
+    def controller_observed_variables(self):
+        """Per-flight observed-variables list of the attached controller."""
+        if self._flight_runtime_controller is None:
+            return None
+        return self._flight_runtime_controller.observed_variables
 
     @funcify_method("Time (s)", "Pressure (Pa)", "spline", "constant")
     def pressure(self):
@@ -3576,7 +3805,7 @@ class Flight:
     def _motor_burn_out_for_outputs(self):
         """Effective last powered time for legacy post-processing outputs."""
         if self._is_throttleable:
-            last_on = self.throttle_profile.last_on_time
+            last_on = self.propulsion_source.last_on_time
             return float(self.t_final if math.isinf(last_on) else last_on)
         return self.rocket.motor.burn_out_time
 
@@ -3912,7 +4141,7 @@ class Flight:
     def rotational_energy(self):
         """Rotational kinetic energy as a Function of time."""
         if self._is_throttleable:
-            profile = self.throttle_profile
+            profile = self.propulsion_source
             values = []
             for time in self.time:
                 inertia_cdm = np.asarray(
@@ -3945,7 +4174,7 @@ class Flight:
         """Vehicle mass Function sampled on ``model``'s time grid."""
         if self._is_throttleable:
             times = model.x_array
-            profile = self.throttle_profile
+            profile = self.propulsion_source
             values = [
                 (time, self.rocket.total_mass_at(time, profile)) for time in times
             ]
@@ -4169,7 +4398,7 @@ class Flight:
             center of gravity, divided by the rocket diameter.
         """
         if self._is_throttleable:
-            profile = self.throttle_profile
+            profile = self.propulsion_source
             radius = 2 * self.rocket.radius
             csys = self.rocket._csys
             return [

@@ -71,7 +71,7 @@ class _FlightPlots:
         """Return the last powered time used for plot limits and markers."""
         flight = self.flight
         if getattr(flight, "_is_throttleable", False):
-            last_on = flight.throttle_profile.last_on_time
+            last_on = flight.propulsion_source.last_on_time
             return float(flight.t_final if math.isinf(last_on) else last_on)
         return flight.rocket.motor.burn_out_time
 
@@ -3209,7 +3209,7 @@ class _FlightPlots:
         rocket = self.flight.rocket
         center_of_pressure = rocket.cp_position.get_value_opt(mach)
         if getattr(self.flight, "_is_throttleable", False):
-            profile = self.flight.throttle_profile
+            profile = self.flight.propulsion_source
             center_of_mass = np.array(
                 [rocket.center_of_mass_at(t, profile) for t in time],
                 dtype=float,

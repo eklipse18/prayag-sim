@@ -8,12 +8,19 @@ on:
       - "rocketpy/motors/throttle_profile.py"
       - "rocketpy/motors/throttleable_motor.py"
       - "rocketpy/motors/feasibility.py"
+      - "rocketpy/control/**"
       - "rocketpy/rocket/rocket.py"
       - "rocketpy/simulation/flight.py"
+      - "rocketpy/utilities.py"
+      - "rocketpy/plots/flight_plots.py"
+      - "rocketpy/prints/flight_prints.py"
       - "scripts/**"
       - "tests/unit/motors/**"
+      - "tests/unit/control/**"
       - "tests/unit/rocket/test_rocket_live_properties.py"
+      - "tests/unit/rocket/test_rocket_controller.py"
       - "tests/integration/simulation/test_throttle_core.py"
+      - "tests/integration/simulation/test_flight_controls.py"
       - "tests/integration/simulation/test_feasibility_configs.py"
       - "tests/fixtures/regression/**"
       - "tests/regression/**"
@@ -49,14 +56,20 @@ jobs:
           rocketpy/motors/throttle_profile.py
           rocketpy/motors/throttleable_motor.py
           rocketpy/motors/feasibility.py
+          rocketpy/control
           rocketpy/rocket/rocket.py
           rocketpy/simulation/flight.py
+          rocketpy/utilities.py
+          rocketpy/plots/flight_plots.py
           rocketpy/prints/flight_prints.py
           rocketpy/prints/rocket_prints.py
           scripts
           tests/unit/motors
+          tests/unit/control
           tests/unit/rocket/test_rocket_live_properties.py
+          tests/unit/rocket/test_rocket_controller.py
           tests/integration/simulation/test_throttle_core.py
+          tests/integration/simulation/test_flight_controls.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/fixtures/regression
           tests/regression
@@ -67,14 +80,20 @@ jobs:
           rocketpy/motors/throttle_profile.py
           rocketpy/motors/throttleable_motor.py
           rocketpy/motors/feasibility.py
+          rocketpy/control
           rocketpy/rocket/rocket.py
           rocketpy/simulation/flight.py
+          rocketpy/utilities.py
+          rocketpy/plots/flight_plots.py
           rocketpy/prints/flight_prints.py
           rocketpy/prints/rocket_prints.py
           scripts
           tests/unit/motors
+          tests/unit/control
           tests/unit/rocket/test_rocket_live_properties.py
+          tests/unit/rocket/test_rocket_controller.py
           tests/integration/simulation/test_throttle_core.py
+          tests/integration/simulation/test_flight_controls.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/fixtures/regression
           tests/regression
@@ -96,7 +115,10 @@ jobs:
         run: >-
           pytest -q
           tests/unit/motors
+          tests/unit/control
           tests/unit/rocket/test_rocket_live_properties.py
+          tests/unit/rocket/test_rocket_controller.py
           tests/integration/simulation/test_throttle_core.py
+          tests/integration/simulation/test_flight_controls.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/regression

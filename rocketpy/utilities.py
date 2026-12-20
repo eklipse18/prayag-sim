@@ -714,12 +714,32 @@ def get_instance_attributes(instance):
         "propellant_mass",
         "mass_flow_rate",
         "vehicle_mass",
+        "commanded_throttle",
+        "gimbal_x",
+        "gimbal_y",
+        "commanded_gimbal_x",
+        "commanded_gimbal_y",
+        "control_log",
     }
     is_throttleable = bool(getattr(instance, "_is_throttleable", False))
+    is_flight_controlled = bool(getattr(instance, "_is_flight_controlled", False))
     for name in dir(instance):
         if name.startswith("__"):
             continue
         if name in throttle_only_outputs and not is_throttleable:
+            continue
+        if (
+            name
+            in (
+                "commanded_throttle",
+                "gimbal_x",
+                "gimbal_y",
+                "commanded_gimbal_x",
+                "commanded_gimbal_y",
+                "control_log",
+            )
+            and not is_flight_controlled
+        ):
             continue
         try:
             value = getattr(instance, name)
