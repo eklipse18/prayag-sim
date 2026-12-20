@@ -21,6 +21,7 @@ on:
       - "tests/unit/rocket/test_rocket_controller.py"
       - "tests/integration/simulation/test_throttle_core.py"
       - "tests/integration/simulation/test_flight_controls.py"
+      - "tests/integration/simulation/test_tvc_rcs.py"
       - "tests/integration/simulation/test_feasibility_configs.py"
       - "tests/fixtures/regression/**"
       - "tests/regression/**"
@@ -70,6 +71,7 @@ jobs:
           tests/unit/rocket/test_rocket_controller.py
           tests/integration/simulation/test_throttle_core.py
           tests/integration/simulation/test_flight_controls.py
+          tests/integration/simulation/test_tvc_rcs.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/fixtures/regression
           tests/regression
@@ -94,6 +96,7 @@ jobs:
           tests/unit/rocket/test_rocket_controller.py
           tests/integration/simulation/test_throttle_core.py
           tests/integration/simulation/test_flight_controls.py
+          tests/integration/simulation/test_tvc_rcs.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/fixtures/regression
           tests/regression
@@ -120,5 +123,6 @@ jobs:
           tests/unit/rocket/test_rocket_controller.py
           tests/integration/simulation/test_throttle_core.py
           tests/integration/simulation/test_flight_controls.py
+          tests/integration/simulation/test_tvc_rcs.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/regression

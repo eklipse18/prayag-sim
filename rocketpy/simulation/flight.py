@@ -10,6 +10,7 @@ import numpy as np
 from scipy.integrate import BDF, DOP853, LSODA, RK23, RK45, OdeSolver, Radau
 from scipy.optimize import brentq
 
+from ..control.tvc import gimbal_moment_body, thrust_direction
 from ..mathutils.function import Function, funcify_method
 from ..mathutils.vector_matrix import Matrix, Vector
 from ..motors.point_mass_motor import PointMassMotor
@@ -784,6 +785,29 @@ class Flight:
             source.thrust_at(t, pressure),
             source.mass_flow_at(t),
             pressure,
+        )
+
+    def _thrust_vector_at(self, t, net_thrust):
+        """Body-frame thrust vector with WP4 gimbal rotation applied.
+
+        For controller-driven flights the achieved gimbal angles rotate the
+        thrust direction at the gimbal pivot while preserving its magnitude
+        exactly (``|F| = net_thrust``).  Scripted-profile and legacy flights
+        have no gimbal channel, and zero thrust has no direction to rotate,
+        so both short-circuit to the axial ``+z`` thrust bit-identically.
+        """
+        if not self._is_flight_controlled or net_thrust == 0.0:
+            return Vector([0, 0, net_thrust])
+        delta_x, delta_y = self.controls.achieved_gimbal_at(t)
+        if delta_x == 0.0 and delta_y == 0.0:
+            return Vector([0, 0, net_thrust])
+        direction = thrust_direction(delta_x, delta_y)
+        return Vector(
+            [
+                net_thrust * direction[0],
+                net_thrust * direction[1],
+                net_thrust * direction[2],
+            ]
         )
 
     # pylint: disable=too-many-locals,too-many-statements
@@ -2769,7 +2793,11 @@ class Flight:
         gravity = self.env.gravity.get_value_opt(z)
         weight_body = Kt @ Vector([0, 0, -total_mass * gravity])
 
-        total_force = Vector([0, 0, net_thrust]) + weight_body + Vector([R1, R2, R3])
+        # WP4 TVC: in 3-DOF the gimbal angles rotate the thrust force vector
+        # only (no torque dynamics, no RCS).  Bit-identical to the axial
+        # thrust when no controller is attached or the gimbal is centered.
+        thrust_vector = self._thrust_vector_at(t, net_thrust)
+        total_force = thrust_vector + weight_body + Vector([R1, R2, R3])
 
         # Dynamics
         v_dot = K @ (total_force / total_mass)
@@ -3084,6 +3112,29 @@ class Flight:
         )
         M3 += self.rocket.cp_eccentricity_x * R2 - self.rocket.cp_eccentricity_y * R1
 
+        # WP4 TVC/RCS: rotate the thrust vector at the gimbal pivot, add the
+        # (r_pivot - r_cm) x F moment, and apply gated RCS body torques.
+        # Inert for scripted-profile and legacy flights (no controller).
+        thrust_vector = self._thrust_vector_at(t, net_thrust)
+        if self._is_flight_controlled and (
+            thrust_vector.x != 0.0 or thrust_vector.y != 0.0
+        ):
+            # Live center-of-mass offset: com_to_cdm is scalar here because
+            # controller-driven flights always use a ThrottleableMotor.
+            pivot_offset = com_to_cdm - self.rocket.gimbal_pivot_to_cdm
+            moment = gimbal_moment_body(
+                pivot_offset,
+                (thrust_vector.x, thrust_vector.y, thrust_vector.z),
+            )
+            M1 += moment[0]
+            M2 += moment[1]
+            M3 += moment[2]
+        if self._is_flight_controlled and self.rocket.rcs is not None:
+            applied_rcs = self.rocket.rcs.apply(self.controls.achieved_rcs_torque_at(t))
+            M1 += applied_rcs[0]
+            M2 += applied_rcs[1]
+            M3 += applied_rcs[2]
+
         weight_in_body_frame = Kt @ Vector(
             [0, 0, -total_mass * self.env.gravity.get_value_opt(z)]
         )
@@ -3091,7 +3142,7 @@ class Flight:
         T00 = total_mass * r_CM
         T03 = 2 * total_mass_dot * (r_NOZ - r_CM) - 2 * total_mass * r_CM_dot
         T04 = (
-            Vector([0, 0, net_thrust])
+            thrust_vector
             - total_mass * r_CM_ddot
             - 2 * total_mass_dot * r_CM_dot
             + total_mass_ddot * (r_NOZ - r_CM)

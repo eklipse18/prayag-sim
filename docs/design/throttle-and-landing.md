@@ -498,6 +498,118 @@ and pre-tick samples only where discrete commanded/achieved control values
 change, limiting Function node growth at high sampling rates.
 
 Gimbal and RCS commands are plumbed, actuated (where configured), logged and
-exposed as outputs, but produce **no forces or moments** until WP4 adds the
-physics. Serialization (`to_dict`/`from_dict`) is unchanged; controller state
-is not persisted.
+exposed as outputs. In WP3 they produce **no forces or moments**; the physics
+is added in WP4 (see §12). Serialization (`to_dict`/`from_dict`) is unchanged;
+controller state is not persisted.
+
+## 12. WP4: thrust vector control and RCS (implemented)
+
+WP4 gives the WP3 gimbal and RCS command channels real physics: gimbal
+deflections rotate the thrust vector at a configurable pivot and add the
+resulting moment in 6-DOF (and rotate the thrust force in 3-DOF), and a
+minimal RCS model applies clipped, deadbanded body torques in 6-DOF when the
+vehicle explicitly configures one. The scripted `ThrottleProfile` path, legacy
+motors and the WP3 control machinery stay bit-identical: a centered gimbal or
+zero thrust short-circuits to the exact WP3 expressions.
+
+### 12.1 Gimbal convention and thrust rotation
+
+The body frame follows RocketPy's convention (`+z` nominal thrust/nose,
+right-handed rotations). A pair of gimbal angles `(delta_x, delta_y)` in
+radians defines the exact unit thrust direction
+
+```text
+d(delta_x, delta_y) = (sin dx * cos dy,  sin dy,  cos dx * cos dy),  |d| = 1
+F_body              = net_thrust * d
+```
+
+so the thrust magnitude is preserved exactly (the force is *rotated*, never
+rescaled). Positive `delta_x` tilts the thrust toward body `+x` (a right-handed
+rotation about body `+y`); positive `delta_y` tilts it toward body `+y`. For
+small angles `d ≈ (delta_x, delta_y, 1 - (delta_x² + delta_y²)/2)`. The
+helpers live in `rocketpy/control/tvc.py` (`thrust_direction`,
+`gimbal_moment_body`).
+
+`Flight._thrust_vector_at(t, net_thrust)` applies this in the equations of
+motion. It short-circuits to the axial `Vector([0, 0, net_thrust])` when no
+controller is attached, when `net_thrust == 0`, or when both gimbal angles are
+exactly zero — guaranteeing bit-identical WP3 behavior and zero overhead for
+the common case.
+
+### 12.2 Gimbal pivot configuration
+
+`ThrottleableMotor(gimbal_pivot_position=...)` sets the pivot in motor-frame
+body-axis coordinates; `None` (default) places it at `nozzle_position`.
+`Rocket.add_motor` maps it to `rocket.gimbal_pivot_position` and
+`evaluate_gimbal_pivot_to_cdm()` mirrors `evaluate_nozzle_to_cdm()`:
+
+```text
+gimbal_pivot_to_cdm = -(gimbal_pivot_position - center_of_dry_mass_position) * csys
+```
+
+Engines without a modeled gimbal keep zero-limit gimbal actuators, so the same
+path degrades cleanly (no authority).
+
+### 12.3 TVC moment (6-DOF) and force (3-DOF)
+
+In `u_dot_generalized` the rotated thrust replaces the axial `Vector([0, 0,
+net_thrust])` inside the force term `T04`, and the moment about the center of
+mass is added to `M1`/`M2`:
+
+```text
+r_pivot - r_cm = (0, 0, com_to_cdm - gimbal_pivot_to_cdm)   (live com_to_cdm)
+M_gimbal       = (r_pivot - r_cm) x F_body
+               = (-(com_to_cdm - gimbal_pivot_to_cdm) * F_y,
+                  (com_to_cdm - gimbal_pivot_to_cdm) * F_x,
+                  0)
+```
+
+The live `com_to_cdm` from the propulsion source is used, so the moment arm
+evolves with propellant burn. The existing `thrust_eccentricity_x/y` moments
+remain untouched and additive (thrust-line offset vs. pivot rotation are
+distinct effects). In `u_dot_generalized_3dof` the gimbal rotates the thrust
+**force** only — there are no attitude dynamics or moments in 3-DOF.
+
+Rail phases (`udot_rail1`/`udot_rail2`) are unchanged: the rail buttons
+constrain attitude, so TVC is inert during the rail. The variable-mass
+momentum-flux terms (`r_NOZ`-based `T03`/`T04` corrections) are deliberately
+**not** rotated with the gimbal — a documented simplification valid because
+`total_mass_ddot ≈ 0` inside constant-throttle segments and gimbal angles are
+small; the `delta = 0` bit-identity test and the small-angle linearity test
+bound the error.
+
+### 12.4 RCS body-torque model
+
+`rocketpy/control/rcs.py` provides `RCS(max_torque, deadband=0.0, name)`, a
+quasi-static authority model: `max_torque` (positive scalar or 3-tuple, N·m
+per body axis) and `deadband` (non-negative scalar or 3-tuple). `apply()`
+clips each axis to `±max_torque` and then zeroes commands with
+`|clipped| <= deadband` (clip-then-deadband order; a deadband wider than the
+limit yields zero torque). There is no plume, valve or servo dynamics; the
+WP3 `rcs_x/y/z` actuators provide rate/limit shaping upstream and `apply()`
+receives the *achieved* actuator output.
+
+`Rocket.add_rcs(rcs)` stores `rocket.rcs` (default `None`). Applied torques
+only affect **6-DOF flights of controller-driven rockets that explicitly
+configure an RCS**; the applied triple is added to `M1`/`M2`/`M3`. Without
+`add_rcs`, `controls.rcs_torque` commands remain logged-only (WP3 behavior).
+RCS is never applied in rail phases or 3-DOF.
+
+### 12.5 Command source in the RHS
+
+Gimbal and RCS angles are read from the per-flight `FlightControls` through
+zero-order-held, bisect-based lookups — `achieved_gimbal_at(t)` and
+`achieved_rcs_torque_at(t)` — which are pure read-only queries, safe under
+`post_processing=True` and for arbitrary post-flight queries, exactly like the
+propulsion timeline. The drag gate keeps using the scalar `net_thrust > 0`
+(thrust magnitude is rotation-invariant).
+
+### 12.6 Scope and limitations
+
+- Serialization (`to_dict`/`from_dict`) is unchanged; gimbal/RCS configuration
+  is not persisted.
+- Single restartable engine; multi-engine TVC is deferred.
+- No gimbal friction, backlash or servo dynamics beyond the WP3 actuator.
+- TVC is inert in rail phases; RCS applies in 6-DOF only.
+- Real pivot locations, gimbal authority limits and RCS torque budgets await
+  hardware/vehicle data; current values are placeholders.

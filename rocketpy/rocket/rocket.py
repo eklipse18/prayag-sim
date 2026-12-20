@@ -9,6 +9,7 @@ from typing import Iterable
 import numpy as np
 
 from rocketpy.control.controller import Controller, _Controller
+from rocketpy.control.rcs import RCS
 from rocketpy.exceptions import (
     InvalidInertiaError,
     InvalidParameterError,
@@ -200,6 +201,16 @@ class Rocket:
     Rocket.nozzle_to_cdm : float
         Distance between the nozzle exit and the rocket's center of dry mass
         position, in meters.
+    Rocket.gimbal_pivot_position : float
+        Position, in meters, of the thrust vector control gimbal pivot
+        relative to the user defined rocket coordinate system. Defaults to
+        the nozzle exit position for motors that do not model a pivot.
+    Rocket.gimbal_pivot_to_cdm : float
+        Distance between the gimbal pivot and the rocket's center of dry mass
+        position, in meters. Used for the TVC moment ``(r_pivot - r_cm) × F``.
+    Rocket.rcs : RCS or None
+        Minimal RCS body-torque model attached with :meth:`add_rcs`, or
+        ``None`` when the vehicle has no modeled reaction control authority.
     Rocket.nozzle_gyration_tensor: Matrix
         Matrix representing the nozzle gyration tensor.
     Rocket.center_of_propellant_position : Function
@@ -371,6 +382,7 @@ class Rocket:
         self.parachutes = []
         self._controllers = []
         self._flight_controllers = []
+        self.rcs = None
         self.air_brakes = []
         self.sensors = Components()
         self.aerodynamic_surfaces = Components()
@@ -1047,6 +1059,27 @@ class Rocket:
         )
         return self.nozzle_to_cdm
 
+    def evaluate_gimbal_pivot_to_cdm(self):
+        """Evaluates the distance between the gimbal pivot and the rocket's
+        center of dry mass.
+
+        This mirrors :meth:`evaluate_nozzle_to_cdm`: the TVC moment arm used
+        in 6-DOF flight is ``(r_pivot - r_cm)``, built from this fixed
+        (dry-mass-referenced) pivot offset and the live center-of-mass
+        position supplied by the flight's propulsion source.
+
+        Returns
+        -------
+        self.gimbal_pivot_to_cdm : float
+            Distance between the gimbal pivot and the rocket's center of dry
+            mass position, in meters.
+        """
+        self.gimbal_pivot_to_cdm = (
+            -(self.gimbal_pivot_position - self.center_of_dry_mass_position)
+            * self._csys
+        )
+        return self.gimbal_pivot_to_cdm
+
     def evaluate_nozzle_gyration_tensor(self):
         """Calculates and returns the nozzle gyration tensor relative to the
         rocket's center of dry mass. The gyration tensor is a second moment of
@@ -1364,6 +1397,12 @@ class Rocket:
         self.motor_position = position
         _ = self._csys * self.motor._csys
         self.nozzle_position = self.motor.nozzle_position * _ + self.motor_position
+        # WP4 TVC: gimbal pivot position, defaulting to the nozzle exit for
+        # motors that do not model a gimbal pivot (legacy motors included).
+        gimbal_pivot = getattr(self.motor, "gimbal_pivot_position", None)
+        if gimbal_pivot is None:
+            gimbal_pivot = self.motor.nozzle_position
+        self.gimbal_pivot_position = gimbal_pivot * _ + self.motor_position
         if isinstance(motor, ThrottleableMotor):
             # Phase 1 live-property path.  No Function objects are built here:
             # thrust, mass flow and inertia depend on the flight profile, which
@@ -1395,6 +1434,7 @@ class Rocket:
             self.evaluate_center_of_pressure()
             self.evaluate_surfaces_cp_to_cdm()
             self.evaluate_nozzle_to_cdm()
+            self.evaluate_gimbal_pivot_to_cdm()
             self.evaluate_nozzle_gyration_tensor()
             self._invalidate_static_margin()
             return
@@ -1414,6 +1454,7 @@ class Rocket:
         self.evaluate_total_mass()
         self.evaluate_center_of_dry_mass()
         self.evaluate_nozzle_to_cdm()
+        self.evaluate_gimbal_pivot_to_cdm()
         self.evaluate_center_of_mass()
         self.evaluate_dry_inertias()
         self.evaluate_inertias()
@@ -1546,6 +1587,33 @@ class Rocket:
                 f"got {type(controller).__name__}."
             )
         self._flight_controllers.append(controller)
+
+    def add_rcs(self, rcs):
+        """Attach a minimal RCS body-torque model to the rocket.
+
+        The RCS model clips commanded body-axis torques to the available
+        authority and applies an optional deadband (see
+        :class:`rocketpy.control.rcs.RCS`).  Applied torques only affect
+        6-DOF flights of controller-driven rockets; without ``add_rcs``,
+        ``controls.rcs_torque`` commands remain logged-only.
+
+        Parameters
+        ----------
+        rcs : RCS
+            RCS authority configuration.
+
+        Returns
+        -------
+        self : Rocket
+            The rocket instance, for method chaining.
+        """
+        if not isinstance(rcs, RCS):
+            raise TypeError(
+                "rcs must be a rocketpy.control.RCS instance, "
+                f"got {type(rcs).__name__}."
+            )
+        self.rcs = rcs
+        return self
 
     def add_tail(
         self, top_radius, bottom_radius, length, position, radius=None, name="Tail"

@@ -366,6 +366,42 @@ class FlightControls:
             self._actuators["rcs_z"].value,
         )
 
+    def _achieved_channel_at(self, channel, t):
+        """Zero-order-held achieved value of one channel at time ``t``.
+
+        Reads the tick log by bisect; before the first committed tick the
+        actuator's initial value is returned.  Pure read-only, safe for RHS
+        evaluation and post-flight queries.
+        """
+        time = float(t)
+        if not math.isfinite(time):
+            raise ValueError(f"Query time must be finite, got {t!r}.")
+        index = self._log_index_at(time)
+        if index < 0:
+            return self._actuators[channel].initial_value
+        return self._log[f"achieved_{channel}"][index]
+
+    def achieved_gimbal_at(self, t):
+        """Achieved gimbal pair ``(x, y)`` in radians at time ``t``.
+
+        Zero-order-held from the control tick log (WP4 TVC lookup).
+        """
+        return (
+            self._achieved_channel_at("gimbal_x", t),
+            self._achieved_channel_at("gimbal_y", t),
+        )
+
+    def achieved_rcs_torque_at(self, t):
+        """Achieved RCS torque triple in N·m at time ``t``.
+
+        Zero-order-held from the control tick log (WP4 RCS lookup).
+        """
+        return (
+            self._achieved_channel_at("rcs_x", t),
+            self._achieved_channel_at("rcs_y", t),
+            self._achieved_channel_at("rcs_z", t),
+        )
+
     @property
     def engine_on(self):
         """Whether the engine is effectively firing at the last tick."""

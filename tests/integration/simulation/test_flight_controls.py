@@ -558,9 +558,9 @@ def test_closed_loop_vertical_speed_feedback_smoke_3dof_and_6dof():
         throttle = min(max(0.3 + 0.05 * (5.0 - vertical_speed), 0.2), 1.0)
         controls.ignition = 1.0
         controls.throttle = throttle
-        controls.gimbal_x = 0.02 * math.sin(time)
-        controls.gimbal_y = 0.01 * math.cos(time)
-        controls.rcs_torque = (0.1, -0.2, 0.3)
+        # Gimbal/RCS now have real authority (WP4); this smoke test isolates
+        # throttle feedback, so the channels are deliberately left centered.
+        # Gimbal/RCS command handling is covered by test_tvc_rcs.py.
         return {"time": time, "throttle": throttle, "vz": vertical_speed}
 
     results = {}
@@ -797,7 +797,7 @@ def test_output_sampling_places_pre_step_points_at_control_and_engine_changes():
     assert float(flight.gimbal_x(pre_tick_5)) == 0.0
 
 
-def test_gimbal_and_rcs_commands_are_logged_without_affecting_forces():
+def test_gimbal_commands_rotate_thrust_and_are_logged():
     engine = make_engine()
 
     def fly(with_gimbal):
@@ -853,8 +853,10 @@ def test_gimbal_and_rcs_commands_are_logged_without_affecting_forces():
     active = fly(True)
     passive = fly(False)
 
-    # Gimbal and RCS commands have no force/moment authority in WP3.
-    assert np.array_equal(active.solution, passive.solution)
+    # WP4: gimbal commands now rotate the thrust vector, so the deflected
+    # flight diverges from the centered one. RCS stays logged-only here
+    # (no rocket.add_rcs); see test_rcs_commands_are_not_applied_without_add_rcs.
+    assert not np.array_equal(active.solution, passive.solution)
     assert (
         active.control_log["engine_on"].tolist()
         == passive.control_log["engine_on"].tolist()
@@ -900,6 +902,59 @@ def test_gimbal_and_rcs_commands_are_logged_without_affecting_forces():
         )
     assert float(passive.gimbal_x(0.5)) == 0.0
     assert float(passive.gimbal_y(0.5)) == 0.0
+
+
+def test_rcs_commands_are_not_applied_without_add_rcs():
+    engine = make_engine()
+
+    def fly(with_rcs):
+        motor = make_motor(engine)
+        rocket = make_rocket(motor)
+
+        def guidance(
+            time,
+            sampling_rate,
+            state_vector,
+            state_history,
+            observed_variables,
+            controls,
+        ):
+            if with_rcs:
+                controls.rcs_torque = (0.25, -0.5, 1.0)
+            controls.ignition = 1.0 if time < 0.7 - 1e-9 else 0.0
+            controls.throttle = 0.6
+            return None
+
+        rocket.add_controller(Controller(guidance, 10.0, {}, name="RCS-log-only"))
+        return Flight(
+            rocket=rocket,
+            environment=make_env(),
+            rail_length=1.0,
+            inclination=90.0,
+            heading=0.0,
+            simulation_mode="6 DOF",
+            time_overshoot=False,
+            max_time=1.2,
+            max_time_step=0.02,
+            initial_solution=initial_state_at(1000.0),
+            ode_solver="DOP853",
+            rtol=1e-9,
+            atol=1e-11,
+        )
+
+    with_rcs = fly(True)
+    without = fly(False)
+
+    # Without rocket.add_rcs, RCS commands are logged but never applied,
+    # even in 6-DOF where torques would otherwise act on the attitude.
+    assert np.array_equal(with_rcs.solution, without.solution)
+    log = with_rcs.control_log
+    assert np.allclose(log["commanded_rcs_x"], 0.25, atol=1e-12)
+    assert np.allclose(log["commanded_rcs_y"], -0.5, atol=1e-12)
+    assert np.allclose(log["commanded_rcs_z"], 1.0, atol=1e-12)
+    assert np.allclose(log["achieved_rcs_x"], 0.25, atol=1e-12)
+    assert np.allclose(log["achieved_rcs_y"], -0.5, atol=1e-12)
+    assert np.allclose(log["achieved_rcs_z"], 1.0, atol=1e-12)
 
 
 def test_post_processing_consistency_with_control_log_and_engine_map():

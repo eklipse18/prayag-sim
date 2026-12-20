@@ -195,6 +195,54 @@ def test_tick_hold_right_continuity_segments_and_log():
     assert controls.achieved_at(0.25)["throttle"] == pytest.approx(0.4)
 
 
+def test_achieved_gimbal_and_rcs_lookups_are_zero_order_held():
+    engine = make_engine()
+    gimbal_x = Actuator(limits=(-0.2, 0.2), tau=0.05, initial_value=0.0)
+    rcs_z = Actuator(limits=None, tau=0.0, initial_value=0.0)
+    controls = make_controls(
+        engine=engine,
+        actuators={"gimbal_x": gimbal_x, "rcs_z": rcs_z},
+        rate=10.0,
+    )
+    # Before any tick the initial actuator values are returned.
+    assert controls.achieved_gimbal_at(0.0) == pytest.approx((0.0, 0.0))
+    assert controls.achieved_rcs_torque_at(0.0) == pytest.approx((0.0, 0.0, 0.0))
+
+    controls.gimbal_x = 0.1
+    controls.gimbal_y = -0.05
+    controls.rcs_torque = (0.0, 0.0, 1.0)
+    controls.commit(0.0)
+    # First tick uses dt = 0: the lagged gimbal_x stays at its initial 0,
+    # while the tau = 0 gimbal_y and RCS channels snap to the command.
+    assert controls.achieved_gimbal_at(0.0) == pytest.approx((0.0, -0.05))
+    assert controls.achieved_rcs_torque_at(0.0) == pytest.approx((0.0, 0.0, 1.0))
+
+    controls.commit(0.1)
+    # Parity with the full achieved_at state and zero-order hold between
+    # ticks.
+    for query in (0.05, 0.1, 0.15, 0.2):
+        assert controls.achieved_gimbal_at(query) == pytest.approx(
+            (
+                controls.achieved_at(query)["gimbal_x"],
+                controls.achieved_at(query)["gimbal_y"],
+            )
+        )
+        assert controls.achieved_rcs_torque_at(query) == pytest.approx(
+            controls.achieved_at(query)["rcs_torque"]
+        )
+    # The lagged gimbal_x has moved toward its 0.1 target but not reached it.
+    assert 0.0 < controls.achieved_gimbal_at(0.1)[0] < 0.1
+
+
+def test_achieved_lookups_reject_non_finite_time():
+    controls = make_controls(rate=10.0)
+    for bad in (math.nan, math.inf, "abc"):
+        with pytest.raises((ValueError, TypeError)):
+            controls.achieved_gimbal_at(bad)
+        with pytest.raises((ValueError, TypeError)):
+            controls.achieved_rcs_torque_at(bad)
+
+
 def test_tick_time_validation_duplicate_and_no_sampling_rate():
     no_rate = FlightControls(make_engine(), 1.0)
     with pytest.raises(ValueError):

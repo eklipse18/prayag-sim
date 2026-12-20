@@ -65,6 +65,13 @@ class ThrottleableMotor:
         mass becomes ``usable_propellant + propellant_residual_mass``.
     nozzle_position : float, optional
         Nozzle exit position in motor coordinates, m.  Default 0.
+    gimbal_pivot_position : float, optional
+        Gimbal pivot position in motor coordinates, m.  This is the point
+        about which thrust vector control rotates the thrust vector; the
+        TVC moment about the center of mass is ``(r_pivot - r_cm) × F``.
+        ``None`` (default) places the pivot at ``nozzle_position``.
+        Engines without a modeled gimbal should keep the gimbal actuator
+        limits at zero so the same path degrades cleanly.
     coordinate_system_orientation : str, optional
         ``"nozzle_to_combustion_chamber"`` or
         ``"combustion_chamber_to_nozzle"``.
@@ -85,6 +92,7 @@ class ThrottleableMotor:
         propellant_inertia=(0.0, 0.0, 0.0),
         usable_propellant=None,
         nozzle_position=0.0,
+        gimbal_pivot_position=None,
         coordinate_system_orientation="nozzle_to_combustion_chamber",
         name="Throttleable Motor",
     ):
@@ -125,6 +133,13 @@ class ThrottleableMotor:
         self.nozzle_radius = nozzle_radius
         self.nozzle_area = math.pi * nozzle_radius**2
         self.nozzle_position = float(nozzle_position)
+        if gimbal_pivot_position is None:
+            self.gimbal_pivot_position = self.nozzle_position
+        else:
+            pivot = float(gimbal_pivot_position)
+            if not math.isfinite(pivot):
+                raise ValueError("gimbal_pivot_position must be finite.")
+            self.gimbal_pivot_position = pivot
         self.center_of_dry_mass_position = float(center_of_dry_mass_position)
 
         residual = float(propellant_residual_mass)

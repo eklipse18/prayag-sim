@@ -1,5 +1,5 @@
 from . import utilities
-from .control import Actuator, Controller, FlightControls, _Controller
+from .control import Actuator, Controller, FlightControls, RCS, _Controller
 from .environment import Environment, EnvironmentAnalysis
 from .exceptions import (
     InvalidInertiaError,
