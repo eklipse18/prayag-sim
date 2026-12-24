@@ -36,6 +36,7 @@ from rocketpy.rocket.aero_surface.fins.free_form_fins import FreeFormFins
 from rocketpy.rocket.aero_surface.fins.trapezoidal_fin import TrapezoidalFin
 from rocketpy.rocket.aero_surface.generic_surface import GenericSurface
 from rocketpy.rocket.components import Components
+from rocketpy.rocket.landing_gear import LandingGear
 from rocketpy.rocket.parachute import Parachute
 from rocketpy.tools import (
     deprecated,
@@ -383,6 +384,7 @@ class Rocket:
         self._controllers = []
         self._flight_controllers = []
         self.rcs = None
+        self.landing_gear = None
         self.air_brakes = []
         self.sensors = Components()
         self.aerodynamic_surfaces = Components()
@@ -1587,6 +1589,112 @@ class Rocket:
                 f"got {type(controller).__name__}."
             )
         self._flight_controllers.append(controller)
+
+    def add_landing_gear(self, landing_gear):
+        """Attach landing gear geometry and optional gear mass properties.
+
+        The gear mass, center of mass and inertia tensor (about its own
+        center of mass) are composed with the rocket's dry mass properties
+        using the parallel-axis theorem, exactly as for other dry
+        components.  Adding a gear changes the rocket's dry mass, center of
+        mass, dry inertias and all derived properties.
+
+        Parameters
+        ----------
+        landing_gear : LandingGear
+            Landing gear configuration.
+
+        Returns
+        -------
+        self : Rocket
+            The rocket instance, for method chaining.
+        """
+        if not isinstance(landing_gear, LandingGear):
+            raise TypeError(
+                "landing_gear must be a rocketpy.rocket.LandingGear instance, "
+                f"got {type(landing_gear).__name__}."
+            )
+        if self.landing_gear is not None:
+            raise ValueError("Rocket already has a LandingGear attached.")
+        gear_mass, gear_center, gear_inertia = (
+            landing_gear.mass_properties_in_user_frame(self._csys)
+        )
+        if gear_mass > 0.0:
+            rocket_mass = self.mass
+            rocket_center = self.center_of_mass_without_motor
+            total_mass = rocket_mass + gear_mass
+            new_center = (
+                rocket_mass * rocket_center + gear_mass * gear_center[2]
+            ) / total_mass
+            old_inertia = (
+                self.I_11_without_motor,
+                self.I_22_without_motor,
+                self.I_33_without_motor,
+                self.I_12_without_motor,
+                self.I_13_without_motor,
+                self.I_23_without_motor,
+            )
+            i11, i22, i33, i12, i13, i23 = old_inertia
+            # Parallel-axis shift for the original rocket mass.
+            dz = rocket_center - new_center
+            i11 += rocket_mass * dz * dz
+            i22 += rocket_mass * dz * dz
+            # Parallel-axis shift for the gear mass (transverse offset zero).
+            gx, gy, gz = gear_center
+            dz_g = gz - new_center
+            i11 += gear_inertia[0] + gear_mass * (gy * gy + dz_g * dz_g)
+            i22 += gear_inertia[1] + gear_mass * (gx * gx + dz_g * dz_g)
+            i33 += gear_inertia[2] + gear_mass * (gx * gx + gy * gy)
+            i12 += gear_inertia[3] - gear_mass * gx * gy
+            i13 += gear_inertia[4] - gear_mass * gx * dz_g
+            i23 += gear_inertia[5] - gear_mass * gy * dz_g
+            self.mass = total_mass
+            self.center_of_mass_without_motor = new_center
+            self.I_11_without_motor = i11
+            self.I_22_without_motor = i22
+            self.I_33_without_motor = i33
+            self.I_12_without_motor = i12
+            self.I_13_without_motor = i13
+            self.I_23_without_motor = i23
+            self._recompute_properties_after_component_mass_change()
+        self.landing_gear = landing_gear
+        return self
+
+    def _recompute_properties_after_component_mass_change(self):
+        """Refresh all derived mass, inertia and stability properties."""
+        self.evaluate_dry_mass()
+        self.evaluate_structural_mass_ratio()
+        if self.is_throttleable:
+            self.total_mass = None
+            self.center_of_mass = None
+            self.reduced_mass = None
+            self.thrust_to_weight = None
+            self.I_11 = self.I_22 = self.I_33 = None
+            self.I_12 = self.I_13 = self.I_23 = None
+            self.com_to_cdm_function = None
+            self.evaluate_center_of_dry_mass()
+            self.evaluate_dry_inertias()
+            self.evaluate_center_of_pressure()
+            self.evaluate_surfaces_cp_to_cdm()
+            self.evaluate_nozzle_to_cdm()
+            self.evaluate_gimbal_pivot_to_cdm()
+            self.evaluate_nozzle_gyration_tensor()
+        else:
+            self.evaluate_total_mass()
+            self.evaluate_center_of_dry_mass()
+            self.evaluate_nozzle_to_cdm()
+            self.evaluate_gimbal_pivot_to_cdm()
+            self.evaluate_center_of_mass()
+            self.evaluate_dry_inertias()
+            self.evaluate_inertias()
+            self.evaluate_reduced_mass()
+            self.evaluate_thrust_to_weight()
+            self.evaluate_center_of_pressure()
+            self.evaluate_surfaces_cp_to_cdm()
+            self.evaluate_stability_margin()
+            self.evaluate_com_to_cdm_function()
+            self.evaluate_nozzle_gyration_tensor()
+        self._invalidate_static_margin()
 
     def add_rcs(self, rcs):
         """Attach a minimal RCS body-torque model to the rocket.

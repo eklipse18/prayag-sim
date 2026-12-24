@@ -3492,3 +3492,7 @@ class _FlightPlots:
         print("\n\nRocket and Parachute Pressure Plots\n")
         self.pressure_rocket_altitude()
         self.pressure_signals()
+
+        if getattr(self.flight, "landing", None) is not None:
+            print("\n\nLanding Plots\n")
+            self.landing.all()

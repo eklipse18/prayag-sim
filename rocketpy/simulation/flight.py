@@ -16,8 +16,22 @@ from ..mathutils.vector_matrix import Matrix, Vector
 from ..motors.point_mass_motor import PointMassMotor
 from ..motors.throttleable_motor import ThrottleableMotor
 from ..plots.flight_plots import _FlightPlots
+from ..plots.landing_plots import LandingPlots
 from ..prints.flight_prints import _FlightPrints
+from ..prints.landing_prints import LandingPrints
 from ..rocket import PointMassRocket
+from .landing import (
+    LandingCriteria,
+    LandingPad,
+    _CutoffPropulsionSource,
+    _com_z_body,
+    airframe_axial_extent_body,
+    capsule_lowest_altitude,
+    evaluate_landing,
+    find_first_root,
+    foot_geometry,
+    rotation_matrix,
+)
 from ..tools import (
     calculate_cubic_hermite_coefficients,
     deprecated,
@@ -519,6 +533,12 @@ class Flight:
     _flight_runtime_controller = None
     propellant_exhausted = False
     exhaustion_time = None
+    landing = None
+    touchdown_event = None
+    _landing_gear = None
+    _touchdown_armed = False
+    _controller_finalized_at_contact = False
+    _landing_cutoff_time = None
 
     def __init__(  # pylint: disable=too-many-arguments,too-many-statements
         self,
@@ -541,6 +561,9 @@ class Flight:
         ode_solver="LSODA",
         simulation_mode="6 DOF",
         throttle_profile=None,
+        landing_criteria=None,
+        landing_pad=None,
+        continue_after_touchdown=False,
     ):
         """Run a trajectory simulation.
 
@@ -630,6 +653,18 @@ class Flight:
         throttle_profile : ThrottleProfile, optional
             Scripted, time-addressable engine schedule. Required when the
             rocket has a ``ThrottleableMotor``; must be None for legacy motors.
+        landing_criteria : LandingCriteria, optional
+            Touchdown success limits. Only allowed when the rocket carries a
+            :class:`rocketpy.rocket.LandingGear`; defaults to
+            ``LandingCriteria()``.
+        landing_pad : LandingPad, optional
+            Flat landing surface and pad-centre reference. Only allowed when
+            the rocket carries landing gear; defaults to ``LandingPad()``.
+        continue_after_touchdown : bool, optional
+            If False (default), the simulation stops at the exact first
+            contact. If True, a frozen landed phase with zero derivatives and
+            the engine cut off runs from contact to ``max_time`` with no
+            further controller ticks or events.
         Returns
         -------
         None
@@ -666,6 +701,44 @@ class Flight:
         self.equations_of_motion = equations_of_motion
         self.simulation_mode = simulation_mode
         self.ode_solver = ode_solver
+
+        # WP5 landing configuration and event arming state.
+        self.landing_gear = getattr(self.rocket, "landing_gear", None)
+        self._landing_gear = self.landing_gear
+        self.continue_after_touchdown = bool(continue_after_touchdown)
+        self.landing = None
+        self.touchdown_event = None
+        self._touchdown_armed = False
+        self._controller_finalized_at_contact = False
+        self._landing_cutoff_time = None
+        if self._landing_gear is None:
+            if (
+                landing_criteria is not None
+                or landing_pad is not None
+                or self.continue_after_touchdown
+            ):
+                raise ValueError(
+                    "landing_criteria, landing_pad and "
+                    "continue_after_touchdown require a rocket with a "
+                    "LandingGear attached via Rocket.add_landing_gear()."
+                )
+            self.landing_criteria = None
+            self.landing_pad = None
+            self._landing_ground = None
+            self._airframe_extent = None
+        else:
+            if landing_criteria is None:
+                landing_criteria = LandingCriteria()
+            elif not isinstance(landing_criteria, LandingCriteria):
+                raise TypeError("landing_criteria must be a LandingCriteria instance.")
+            if landing_pad is None:
+                landing_pad = LandingPad()
+            elif not isinstance(landing_pad, LandingPad):
+                raise TypeError("landing_pad must be a LandingPad instance.")
+            self.landing_criteria = landing_criteria
+            self.landing_pad = landing_pad
+            self._landing_ground = float(self.env.elevation) + landing_pad.height
+            self._airframe_extent = airframe_axial_extent_body(self.rocket)
 
         # Phase 1/3 throttleable-engine path.  Legacy motors are untouched.
         self.throttle_profile = throttle_profile
@@ -759,7 +832,9 @@ class Flight:
 
         # Initialize prints and plots objects
         self.prints = _FlightPrints(self)
+        self.prints.landing = LandingPrints(self)
         self.plots = _FlightPlots(self)
+        self.plots.landing = LandingPlots(self)
 
     def __repr__(self):
         return (
@@ -810,6 +885,217 @@ class Flight:
             ]
         )
 
+    def _landed_derivative(self, t, u, post_processing=False):
+        """Zero derivative for the frozen post-touchdown landed phase."""
+        if post_processing:
+            self.__post_processed_variables.append(
+                [t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            )
+        return [0.0] * 13
+
+    def _is_landed_phase(self, phase):
+        """Whether ``phase`` is the frozen post-touchdown landed phase."""
+        return (
+            self._landing_gear is not None
+            and phase.derivative is not None
+            and phase.derivative == self._landed_derivative
+        )
+
+    def _is_free_flight_phase(self, phase):
+        """Whether ``phase`` is unconstrained free flight (including chute)."""
+        return phase.derivative == self.u_dot_generalized or (
+            phase.derivative == self.u_dot_parachute
+        )
+
+    def _landing_foot_clearances_at(self, t, state, source):
+        """Foot clearances above the landing surface at time ``t``."""
+        matrix = rotation_matrix(state[6:10])
+        com_z = _com_z_body(self.rocket, source, t)
+        _, altitudes = foot_geometry(self._landing_gear, state, matrix, com_z)
+        return np.asarray(altitudes, dtype=float) - self._landing_ground
+
+    def _landing_body_clearance_at(self, t, state, source):
+        """Lowest airframe-capsule clearance above the landing surface."""
+        matrix = rotation_matrix(state[6:10])
+        com_z = _com_z_body(self.rocket, source, t)
+        aft, fore = self._airframe_extent
+        altitude = capsule_lowest_altitude(
+            state,
+            matrix,
+            self.rocket.radius,
+            aft,
+            fore,
+            com_z,
+        )
+        return float(altitude) - self._landing_ground
+
+    def _all_feet_above_ground_at(self, t, state, source):
+        clearances = self._landing_foot_clearances_at(t, state, source)
+        return bool(np.all(clearances > 0.0))
+
+    def _legacy_engine_on_at(self, t, *, require_start=False):
+        """Legacy motor-on predicate with the landing cut-off applied."""
+        cutoff = self._landing_cutoff_time
+        if cutoff is not None and float(t) >= cutoff:
+            return False
+        motor = self.rocket.motor
+        if require_start:
+            return motor.burn_start_time < t < motor.burn_out_time
+        return t < motor.burn_out_time
+
+    def _landing_engine_state_at(self, t, source):
+        """Engine-on flag and remaining propellant at contact time ``t``."""
+        if self._is_throttleable:
+            return (
+                bool(source.on_at(t)),
+                float(self.rocket.propellant_mass_at(t, source)),
+            )
+        motor = self.rocket.motor
+        propellant = None
+        prop_mass = getattr(motor, "propellant_mass", None)
+        if prop_mass is not None and hasattr(prop_mass, "get_value_opt"):
+            try:
+                propellant = float(prop_mass.get_value_opt(t))
+            except (TypeError, ValueError):
+                propellant = None
+        engine_on = None
+        try:
+            start = float(getattr(motor, "burn_start_time", 0.0) or 0.0)
+            end = float(getattr(motor, "burn_out_time", 0.0) or 0.0)
+            engine_on = bool(start <= float(t) < end)
+        except (TypeError, ValueError):
+            engine_on = None
+        return engine_on, propellant
+
+    def __check_and_handle_landing_event(self, phase, phase_index, node_index):
+        """Detect first leg-tip or airframe contact using dense output.
+
+        The vehicle is armed only once it is in free flight with every foot
+        strictly above the landing surface, so pad/rail initial conditions do
+        not trigger a false contact.  The earliest bracket crossing among all
+        leg tips and the conservative airframe capsule is refined with Brent's
+        method on the solver's dense-output interpolation.
+        """
+        if self.landing is not None or self._landing_gear is None:
+            return False
+        if not self._is_free_flight_phase(phase):
+            return False
+        solver = phase.solver
+        t_old = float(solver.t_old)
+        t_new = float(solver.t)
+        if not t_new > t_old:
+            return False
+        interpolator = solver.dense_output()
+        source = self.propulsion_source
+        y_old = np.asarray(interpolator(t_old), dtype=float)
+        if not self._touchdown_armed:
+            if not self._all_feet_above_ground_at(t_old, y_old, source):
+                return False
+            self._touchdown_armed = True
+        y_new = np.asarray(self.y_sol, dtype=float)
+        old_feet = self._landing_foot_clearances_at(t_old, y_old, source)
+        new_feet = self._landing_foot_clearances_at(t_new, y_new, source)
+        old_body = self._landing_body_clearance_at(t_old, y_old, source)
+        new_body = self._landing_body_clearance_at(t_new, y_new, source)
+        foot_root = None
+        for leg_index in np.flatnonzero(new_feet <= 0.0):
+            leg_index = int(leg_index)
+            if old_feet[leg_index] <= 0.0:
+                root = t_old
+            else:
+
+                def clearance(time, leg=leg_index):
+                    y = interpolator(time)
+                    return float(self._landing_foot_clearances_at(time, y, source)[leg])
+
+                root = find_first_root(clearance, t_old, t_new)
+            if foot_root is None or root < foot_root:
+                foot_root = root
+        body_root = None
+        if new_body <= 0.0:
+            if old_body <= 0.0:
+                body_root = t_old
+            else:
+
+                def body_clearance(time):
+                    y = interpolator(time)
+                    return float(self._landing_body_clearance_at(time, y, source))
+
+                body_root = find_first_root(body_clearance, t_old, t_new)
+        if foot_root is None and body_root is None:
+            return False
+        if body_root is not None and (foot_root is None or body_root <= foot_root):
+            outcome = "body_impact"
+            t_contact = body_root
+        else:
+            outcome = "touchdown"
+            t_contact = foot_root
+        t_contact = min(max(float(t_contact), t_old), t_new)
+        y_contact = np.asarray(interpolator(t_contact), dtype=float)
+        self.t = t_contact
+        self.y_sol = y_contact
+        self.solution[-1] = [t_contact, *y_contact]
+        if not self._is_throttleable and t_contact > 0.0:
+            # Legacy outputs are built from post-processed solution rows with
+            # linear interpolation.  Keep a sample immediately before the
+            # right-continuous cutoff so net thrust and aerodynamic outputs
+            # show the engine-burning state up to contact and zero at contact
+            # instead of smearing the cutoff over the last adaptive step.
+            pre_contact = float(np.nextafter(t_contact, -np.inf))
+            previous_time = (
+                self.solution[-2][0] if len(self.solution) > 1 else -math.inf
+            )
+            if previous_time < pre_contact:
+                self.solution.insert(-1, [pre_contact, *y_contact])
+        engine_on, propellant = self._landing_engine_state_at(t_contact, source)
+        body_altitude = float(
+            self._landing_body_clearance_at(t_contact, y_contact, source)
+            + self._landing_ground
+        )
+        self.landing = evaluate_landing(
+            outcome=outcome,
+            criteria=self.landing_criteria,
+            gear=self._landing_gear,
+            rocket=self.rocket,
+            profile=source if self._is_throttleable else None,
+            pad=self.landing_pad,
+            time=t_contact,
+            state=y_contact,
+            ground=self._landing_ground,
+            engine_on_at_touchdown=engine_on,
+            propellant_remaining=propellant,
+            body_altitude=body_altitude,
+        )
+        self.touchdown_event = self.landing.event
+        self.impact_state = y_contact
+        self.x_impact = float(y_contact[0])
+        self.y_impact = float(y_contact[1])
+        self.z_impact = float(y_contact[2])
+        self.impact_velocity = float(y_contact[5])
+        self._landing_cutoff_time = t_contact
+        if (
+            self._flight_runtime_controller is not None
+            and not self._controller_finalized_at_contact
+        ):
+            self.controls.finalize(t_contact)
+            self._controller_finalized_at_contact = True
+        if self._is_throttleable:
+            self.propulsion_source = _CutoffPropulsionSource(source, t_contact)
+            self.propellant_exhausted = bool(
+                self.propulsion_source.propellant_exhausted
+            )
+            self.exhaustion_time = self.propulsion_source.exhaustion_time
+        self.flight_phases.flush_after(phase_index)
+        if self.continue_after_touchdown and self.max_time > t_contact:
+            self.flight_phases.add_phase(t_contact, self._landed_derivative)
+            self.flight_phases.add_phase(self.max_time)
+        else:
+            self.flight_phases.add_phase(t_contact)
+        phase.time_nodes.flush_after(node_index)
+        phase.time_nodes.add_node(t_contact, [], [], [])
+        phase.solver.status = "finished"
+        return True
+
     # pylint: disable=too-many-locals,too-many-statements
     def __simulate(self, verbose):
         """Simulate the flight trajectory."""
@@ -858,7 +1144,10 @@ class Flight:
                     callback(self)
 
                 self.__process_sensors_and_controllers_at_current_node(node, phase)
-                if self._flight_runtime_controller is not None:
+                if (
+                    self._flight_runtime_controller is not None
+                    and not self._is_landed_phase(phase)
+                ):
                     self.__insert_flight_control_events(node, phase, node_index)
 
                 if self.__check_and_handle_parachute_triggers(
@@ -880,20 +1169,26 @@ class Flight:
                         print(f"Current Simulation Time: {self.t:3.4f} s", end="\r")
                         logger.debug("Current Simulation Time: %3.4f s", self.t)
 
-                    for controller in self._continuous_controllers:
-                        controller(
-                            self.t,
-                            self.y_sol,
-                            self.solution,
-                            self.sensors,
-                            self.env,
-                        )
+                    if not self._is_landed_phase(phase):
+                        for controller in self._continuous_controllers:
+                            controller(
+                                self.t,
+                                self.y_sol,
+                                self.solution,
+                                self.sensors,
+                                self.env,
+                            )
                     if self.__check_simulation_events(phase, phase_index, node_index):
                         break  # Stop if simulation termination event occurred
 
-                    # Process overshootable time nodes if enabled
-                    if self.time_overshoot and self.__process_overshootable_nodes(
-                        phase, phase_index, node_index
+                    # Process overshootable time nodes if enabled.  A frozen
+                    # landed phase has no further ticks or triggers.
+                    if (
+                        self.time_overshoot
+                        and not self._is_landed_phase(phase)
+                        and self.__process_overshootable_nodes(
+                            phase, phase_index, node_index
+                        )
                     ):
                         break
 
@@ -904,9 +1199,27 @@ class Flight:
 
         self.t_final = self.t
         if self._flight_runtime_controller is not None:
-            self.controls.finalize(self.t_final)
-            self.propellant_exhausted = bool(self.controls.propellant_exhausted)
-            self.exhaustion_time = self.controls.exhaustion_time
+            if not self._controller_finalized_at_contact:
+                self.controls.finalize(self.t_final)
+        if self._is_throttleable:
+            self.propellant_exhausted = bool(
+                getattr(self.propulsion_source, "propellant_exhausted", False)
+            )
+            self.exhaustion_time = getattr(
+                self.propulsion_source, "exhaustion_time", None
+            )
+        if self._landing_gear is not None and self.landing is None:
+            self.landing = evaluate_landing(
+                outcome="no_touchdown",
+                criteria=self.landing_criteria,
+                gear=self._landing_gear,
+                rocket=self.rocket,
+                profile=self.propulsion_source if self._is_throttleable else None,
+                pad=self.landing_pad,
+                time=None,
+                state=None,
+                ground=self._landing_ground,
+            )
         self.__transform_pressure_signals_lists_to_functions()
         if self._controllers:
             # cache post process variables
@@ -926,11 +1239,26 @@ class Flight:
             The current flight phase.
         """
         phase.time_nodes = self.TimeNodes()
+        is_landed_phase = self._is_landed_phase(phase)
 
         # Add first time node
         phase.time_nodes.add_node(phase.t, [], [], [])
 
-        if self.time_overshoot is False:
+        if is_landed_phase and phase.time_bound > phase.t:
+            # Landed phase is frozen. A geometric cluster of logging nodes
+            # right after contact keeps the cubic-spline state outputs from
+            # ringing across the slope discontinuity at the contact instant;
+            # after the cluster the state is constant, so the remaining
+            # interval can flatten out with a single far endpoint.
+            offset = 1e-5
+            remaining = phase.time_bound - phase.t
+            for _ in range(40):
+                if offset >= remaining:
+                    break
+                phase.time_nodes.add_node(phase.t + offset, [], [], [])
+                offset *= 1.35
+
+        if self.time_overshoot is False and not is_landed_phase:
             phase.time_nodes.add_parachutes(self.parachutes, phase.t, phase.time_bound)
             phase.time_nodes.add_sensors(self.rocket.sensors, phase.t, phase.time_bound)
             phase.time_nodes.add_controllers(
@@ -942,25 +1270,26 @@ class Flight:
         # Add last time node
         phase.time_nodes.add_node(phase.time_bound, [], [], [])
 
-        # A thrust curve that starts at t > 0 leaves the rocket stationary at
-        # ignition-minus, so the solver (max_step defaults to inf) can take one
-        # huge step clean over the burn and the rocket never lifts off (#411).
-        # Force solver stops at ignition and burn-out so the burn is always
-        # sampled. Guarded to burn_start > 0, so ordinary motors are untouched.
-        motor = self.rocket.motor
-        burn_start = getattr(motor, "burn_start_time", 0) or 0
-        if burn_start > 0:
-            for t_burn in (motor.burn_start_time, motor.burn_out_time):
-                if phase.t < t_burn < phase.time_bound:
-                    phase.time_nodes.add_node(t_burn, [], [], [])
+        if not is_landed_phase:
+            # A thrust curve that starts at t > 0 leaves the rocket stationary at
+            # ignition-minus, so the solver (max_step defaults to inf) can take one
+            # huge step clean over the burn and the rocket never lifts off (#411).
+            # Force solver stops at ignition and burn-out so the burn is always
+            # sampled. Guarded to burn_start > 0, so ordinary motors are untouched.
+            motor = self.rocket.motor
+            burn_start = getattr(motor, "burn_start_time", 0) or 0
+            if burn_start > 0:
+                for t_burn in (motor.burn_start_time, motor.burn_out_time):
+                    if phase.t < t_burn < phase.time_bound:
+                        phase.time_nodes.add_node(t_burn, [], [], [])
 
-        # Throttleable engines: stop/restart every integration interval at
-        # ignition, throttle changes, cut-off and exhaustion so no step spans
-        # a discontinuity in thrust, mass flow or mass properties.
-        if self._is_throttleable:
-            for t_transition in self.propulsion_source.boundaries:
-                if phase.t < t_transition < phase.time_bound:
-                    phase.time_nodes.add_node(t_transition, [], [], [])
+            # Throttleable engines: stop/restart every integration interval at
+            # ignition, throttle changes, cut-off and exhaustion so no step spans
+            # a discontinuity in thrust, mass flow or mass properties.
+            if self._is_throttleable:
+                for t_transition in self.propulsion_source.boundaries:
+                    if phase.t < t_transition < phase.time_bound:
+                        phase.time_nodes.add_node(t_transition, [], [], [])
 
         # Organize time nodes
         phase.time_nodes.sort()
@@ -1262,7 +1591,23 @@ class Flight:
         # Check for apogee event
         # TODO: negative vz doesn't really mean apogee. Improve this.
         if len(self.apogee_state) == 1 and self.y_sol[5] < 0:
-            return self.__handle_apogee_event(phase, phase_index, node_index)
+            skip_initial_descent_apogee = (
+                self._landing_gear is not None
+                and self._initial_solution_given
+                and float(self.initial_solution[6]) <= 0.0
+            )
+            if not skip_initial_descent_apogee:
+                if self._landing_gear is None:
+                    return self.__handle_apogee_event(phase, phase_index, node_index)
+                # Landing detection must still inspect this solver step when
+                # apogee and ground contact fall inside the same step.
+                if self.__handle_apogee_event(phase, phase_index, node_index):
+                    return True
+
+        if self._landing_gear is not None:
+            if self.__check_and_handle_landing_event(phase, phase_index, node_index):
+                return True
+            return False
 
         # Check for impact event
         if self.y_sol[2] < self.env.elevation:
@@ -2335,7 +2680,7 @@ class Flight:
         # Thrust correction parameters
         pressure = self.env.pressure.get_value_opt(z)
         # Determine current behavior
-        if self.rocket.motor.burn_start_time < t < self.rocket.motor.burn_out_time:
+        if self._legacy_engine_on_at(t, require_start=True):
             # Motor burning
             # Retrieve important motor quantities
             # Inertias
@@ -2430,7 +2775,7 @@ class Flight:
             rho,
             dynamic_viscosity,
         )
-        if t < self.rocket.motor.burn_out_time:
+        if self._legacy_engine_on_at(t):
             drag_coeff = self.rocket.power_on_drag_7d(
                 alpha,
                 beta,
@@ -2719,7 +3064,7 @@ class Flight:
                 cd = self.rocket.power_off_drag_7d(
                     alpha, beta, mach, reynolds, omega1, omega2, omega3
                 )
-        elif t < self.rocket.motor.burn_out_time:
+        elif self._legacy_engine_on_at(t):
             cd = self.rocket.power_on_drag_7d(
                 alpha, beta, mach, reynolds, omega1, omega2, omega3
             )
@@ -2781,7 +3126,7 @@ class Flight:
         if self._is_throttleable:
             # net_thrust was already evaluated at the current ambient pressure
             pass
-        elif self.rocket.motor.burn_start_time < t < self.rocket.motor.burn_out_time:
+        elif self._legacy_engine_on_at(t, require_start=True):
             pressure = self.env.pressure.get_value_opt(z)
             net_thrust = max(
                 self.rocket.motor.thrust.get_value_opt(t)
@@ -3012,7 +3357,7 @@ class Flight:
                     omega2,
                     omega3,
                 )
-        elif self.rocket.motor.burn_start_time < t < self.rocket.motor.burn_out_time:
+        elif self._legacy_engine_on_at(t, require_start=True):
             pressure = self.env.pressure.get_value_opt(z)
             net_thrust = max(
                 self.rocket.motor.thrust.get_value_opt(t)

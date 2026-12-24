@@ -494,3 +494,7 @@ class _FlightPrints:
 
         self.numerical_integration_settings()
         print()
+
+        if getattr(self.flight, "landing", None) is not None:
+            self.landing.all()
+            print()

@@ -10,7 +10,11 @@ on:
       - "rocketpy/motors/feasibility.py"
       - "rocketpy/control/**"
       - "rocketpy/rocket/rocket.py"
+      - "rocketpy/rocket/landing_gear.py"
       - "rocketpy/simulation/flight.py"
+      - "rocketpy/simulation/landing.py"
+      - "rocketpy/plots/landing_plots.py"
+      - "rocketpy/prints/landing_prints.py"
       - "rocketpy/utilities.py"
       - "rocketpy/plots/flight_plots.py"
       - "rocketpy/prints/flight_prints.py"
@@ -19,9 +23,12 @@ on:
       - "tests/unit/control/**"
       - "tests/unit/rocket/test_rocket_live_properties.py"
       - "tests/unit/rocket/test_rocket_controller.py"
+      - "tests/unit/rocket/test_landing_gear.py"
+      - "tests/unit/simulation/test_landing.py"
       - "tests/integration/simulation/test_throttle_core.py"
       - "tests/integration/simulation/test_flight_controls.py"
       - "tests/integration/simulation/test_tvc_rcs.py"
+      - "tests/integration/simulation/test_touchdown.py"
       - "tests/integration/simulation/test_feasibility_configs.py"
       - "tests/fixtures/regression/**"
       - "tests/regression/**"
@@ -59,19 +66,26 @@ jobs:
           rocketpy/motors/feasibility.py
           rocketpy/control
           rocketpy/rocket/rocket.py
+          rocketpy/rocket/landing_gear.py
           rocketpy/simulation/flight.py
+          rocketpy/simulation/landing.py
           rocketpy/utilities.py
           rocketpy/plots/flight_plots.py
+          rocketpy/plots/landing_plots.py
           rocketpy/prints/flight_prints.py
+          rocketpy/prints/landing_prints.py
           rocketpy/prints/rocket_prints.py
           scripts
           tests/unit/motors
           tests/unit/control
           tests/unit/rocket/test_rocket_live_properties.py
           tests/unit/rocket/test_rocket_controller.py
+          tests/unit/rocket/test_landing_gear.py
+          tests/unit/simulation/test_landing.py
           tests/integration/simulation/test_throttle_core.py
           tests/integration/simulation/test_flight_controls.py
           tests/integration/simulation/test_tvc_rcs.py
+          tests/integration/simulation/test_touchdown.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/fixtures/regression
           tests/regression
@@ -84,19 +98,26 @@ jobs:
           rocketpy/motors/feasibility.py
           rocketpy/control
           rocketpy/rocket/rocket.py
+          rocketpy/rocket/landing_gear.py
           rocketpy/simulation/flight.py
+          rocketpy/simulation/landing.py
           rocketpy/utilities.py
           rocketpy/plots/flight_plots.py
+          rocketpy/plots/landing_plots.py
           rocketpy/prints/flight_prints.py
+          rocketpy/prints/landing_prints.py
           rocketpy/prints/rocket_prints.py
           scripts
           tests/unit/motors
           tests/unit/control
           tests/unit/rocket/test_rocket_live_properties.py
           tests/unit/rocket/test_rocket_controller.py
+          tests/unit/rocket/test_landing_gear.py
+          tests/unit/simulation/test_landing.py
           tests/integration/simulation/test_throttle_core.py
           tests/integration/simulation/test_flight_controls.py
           tests/integration/simulation/test_tvc_rcs.py
+          tests/integration/simulation/test_touchdown.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/fixtures/regression
           tests/regression
@@ -121,8 +142,11 @@ jobs:
           tests/unit/control
           tests/unit/rocket/test_rocket_live_properties.py
           tests/unit/rocket/test_rocket_controller.py
+          tests/unit/rocket/test_landing_gear.py
+          tests/unit/simulation/test_landing.py
           tests/integration/simulation/test_throttle_core.py
           tests/integration/simulation/test_flight_controls.py
           tests/integration/simulation/test_tvc_rcs.py
+          tests/integration/simulation/test_touchdown.py
           tests/integration/simulation/test_feasibility_configs.py
           tests/regression

@@ -613,3 +613,127 @@ propulsion timeline. The drag gate keeps using the scalar `net_thrust > 0`
 - TVC is inert in rail phases; RCS applies in 6-DOF only.
 - Real pivot locations, gimbal authority limits and RCS torque budgets await
   hardware/vehicle data; current values are placeholders.
+
+## 13. WP5: landing gear, touchdown event and landing metrics (implemented)
+
+WP5 adds a v1 landing model: geometric landing gear, first-contact detection
+against a flat landing surface, conservative airframe-impact detection, engine
+cut-off at contact, static tip-over stability, touchdown metrics/criteria and
+landing plots/prints. Compliant-leg dynamics (compression, bounce, friction)
+and dynamic tip-over remain deferred.
+
+### 13.1 Public configuration and results
+
+- `rocketpy.rocket.LandingGear(n_legs, leg_length, foot_radius,
+  mount_position=..., leg_tip_positions_body=..., leg_mass=0.0,
+  leg_center_of_mass_position=None, leg_inertia=None, name=...)` defines the
+  foot points in the body frame (either an equispaced generated layout or
+  explicit `(x, y, z)` points) and optional gear mass/CoM/inertia.
+- `Rocket.add_landing_gear(gear)` attaches the gear, composes its mass/CoM/
+  inertia with the rocket dry mass and refreshes derived dry properties. It is
+  order-independent with respect to `add_motor` and handles both
+  `tail_to_nose` and `nose_to_tail` coordinate orientations.
+- `Flight` accepts `landing_criteria=LandingCriteria(...)`,
+  `landing_pad=LandingPad(x=0.0, y=0.0, height=0.0)` and
+  `continue_after_touchdown=False`. These options require a rocket with
+  `LandingGear` attached. Results are on `flight.landing` (`LandingResult`) and
+  `flight.touchdown_event` (same object as `flight.landing.event`).
+- `LandingCriteria` defaults: `max_sink_rate=2.0` m/s,
+  `max_lateral_speed=0.5` m/s, `max_tilt_deg=8.0` deg,
+  `max_miss_distance=0.5` m. Margins are `limit - metric`; each criterion
+  passes when `margin >= 0`.
+- `LandingResult` carries `outcome` (`"touchdown"`, `"body_impact"` or
+  `"no_touchdown"`), `touchdown_time/state/position/velocity`, `sink_rate`,
+  `lateral_speed`, `tilt_deg`, `miss_distance`, `foot_heights`,
+  `first_contact_leg`, `contact_leg_indices`, `support_polygon_margin`,
+  `foot_impact_velocities`, `engine_on_at_touchdown` (alias
+  `engine_on_at_contact`), `propellant_remaining`, `body_impact_time/state`,
+  per-criterion margins/results, `stable`, `tip_over`, `criteria_passed` and
+  `success`. `success` is true only for a leg touchdown on a strictly stable
+  support polygon with all criteria passing.
+
+### 13.2 Landing surface and geometry
+
+The landing surface is an infinite horizontal plane at
+`environment.elevation + landing_pad.height` (default pad height 0). The pad
+centre defaults to `(0, 0)`; `miss_distance` is the horizontal distance from
+the contact position to the pad centre. Finite pad edges and terrain are
+deferred.
+
+Each leg foot is a point at `leg_tip_positions_body` offset by the live
+body-frame CoM and rotated by the attitude quaternion; the `foot_radius` of
+a generated layout positions the feet radially around the mount. Contact
+clearances use the live CoM (propellant burn shifts CoM/inertia), so both
+coordinate orientations work identically.
+
+The support polygon is the 2-D convex hull of the projected contacting foot
+positions around the CoM vertical projection. Static stability requires the
+CoM projection to lie strictly inside (signed polygon margin > 0); the
+boundary (margin = 0) is classified as unstable/tip-over. `tilt_deg` is the
+angle between body `+z` and inertial vertical.
+
+Crashes are caught with a conservative airframe capsule derived from the
+known axial extent (motor nozzle/aft reference to nose tip when present, else
+the structural reference) swept by `rocket.radius`. The earliest foot or body
+contact in a solver step wins; a body/foot tie conservatively classifies as
+`body_impact`. `body_impact` does not populate `touchdown_*` fields and has no
+`first_contact_leg`; body-contact diagnostics and metrics are still recorded
+but `success` is always false.
+
+### 13.3 Event arming and root finding
+
+Touchdown is detected only in free-flight phases (including parachute
+descent), not on the rail. Flights are armed only once in free flight with all
+feet strictly above the landing surface, so a vehicle starting on its pad or
+with upward velocity from a pad does not trigger at t = 0; it must leave the
+surface and return. Foot and body clearance functions are evaluated on the
+solver's dense output and the earliest crossing is refined with Brent's
+method. Landing detection is still checked in a solver step that also detects
+apogee, so an apogee and ground crossing inside one step cannot be missed.
+
+### 13.4 Engine cut-off and landed phase
+
+Contact cuts the engine instantaneously, overriding ignition/shutdown delays.
+For throttleable motors the propulsion source is wrapped in a cutoff-aware
+source: at and after the contact time, thrust, mass flow, throttle and
+engine-on are zero, and propellant mass, CoM and inertia are frozen; before
+contact the realized profile is unchanged. A one-ULP pre-cutoff sample keeps
+Function outputs right-continuous at the contact instant. The landing metric
+reports the pre-cutoff engine state and remaining propellant at contact.
+Exhaustion before contact behaves normally; exhaustion scheduled after contact
+never occurs because the cut-off wins. Legacy solid motors are guarded in the
+same way in the force/mass-gradient paths, with a pre-contact solution sample
+so `net_thrust` is zero at and after contact.
+
+By default the simulation stops exactly at contact (`t_final = touchdown
+time`). With `continue_after_touchdown=True`, the flight continues through
+`max_time` in a frozen, zero-derivative "landed" phase (constant state, engine
+off, propellant frozen). No controller ticks, sensor triggers, parachute
+triggers or boundary/overshoot events run after contact, and the controller is
+finalized at the contact time. A geometric cluster of dense logging nodes
+right after contact prevents cubic-spline ringing across the velocity
+discontinuity.
+
+### 13.5 Plots and prints
+
+`flight.plots.landing` (`LandingPlots`) provides `final_approach`,
+`throttle`, `gimbal`, `support_polygon` and `all`; `flight.prints.landing`
+(`LandingPrints`) provides `landing_summary` and `all`. Plots raise clear
+errors when prerequisites are absent (for example `support_polygon` without a
+contact, `gimbal` without a controller, `throttle` without a throttleable
+motor). Existing legacy flights without landing gear keep the untouched legacy
+impact path and leave `flight.landing = None`.
+
+### 13.6 Scope and limitations
+
+- Flat, infinite landing plane; no terrain variation or finite pad edges.
+- Rigid legs / instantaneous contact; no leg compression, bounce, friction,
+  leg loads or reuse-damage metrics.
+- Static geometric tip-over only; no dynamic tip-over or sliding/toppling
+  simulation after contact.
+- Airframe crash model is a conservative capsule approximation, not a
+  detailed body/fin/appendage contact model.
+- Landing configuration is not added to serialization (`to_dict`/
+  `from_dict`); controller state remains unpersisted.
+- Real vehicle landing-gear geometry and mass properties were unavailable;
+  tests use synthetic configurations clearly marked as placeholders.

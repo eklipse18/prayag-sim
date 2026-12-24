@@ -52,6 +52,7 @@ from .rocket import (
     FreeFormFin,
     FreeFormFins,
     GenericSurface,
+    LandingGear,
     LinearGenericSurface,
     NoseCone,
     Parachute,
@@ -65,7 +66,15 @@ from .rocket import (
 )
 from .sensitivity import SensitivityModel
 from .sensors import Accelerometer, Barometer, GnssReceiver, Gyroscope
-from .simulation import Flight, MonteCarlo, MultivariateRejectionSampler
+from .simulation import (
+    Flight,
+    LandingCriteria,
+    LandingPad,
+    LandingResult,
+    MonteCarlo,
+    MultivariateRejectionSampler,
+    TouchdownEvent,
+)
 from .stochastic import (
     CustomSampler,
     StochasticAirBrakes,

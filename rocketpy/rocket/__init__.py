@@ -18,6 +18,7 @@ from rocketpy.rocket.aero_surface import (
     TubeFins,
 )
 from rocketpy.rocket.components import Components
+from rocketpy.rocket.landing_gear import LandingGear
 from rocketpy.rocket.parachute import Parachute
 from rocketpy.rocket.point_mass_rocket import PointMassRocket
 from rocketpy.rocket.rocket import Rocket
