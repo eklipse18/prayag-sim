@@ -1,0 +1,137 @@
+{
+  "schema": "prayag.demo_engine_feasibility/1",
+  "data_status": "SYNTHETIC PLACEHOLDERS - engine maps, hot-fire CSVs, vehicle mass properties and landing-gear geometry are not qualified Prayag data.",
+  "reference_pressure_Pa": 101325.0,
+  "engine_300N": {
+    "name": "300 N throttleable engine (placeholder)",
+    "engine_config": "data/hotfire/fitted/engine_300N_throttleable_map.json",
+    "min_throttle": 0.2,
+    "max_throttle": 1.0,
+    "exit_area_m2": 0.0005,
+    "ignition_delay_s": 0.08,
+    "shutdown_delay_s": 0.05,
+    "points": [
+      {
+        "throttle": 0.2,
+        "vacuum_thrust_N": 70.18676704,
+        "sea_level_net_thrust_N": 19.524267040000005,
+        "mass_flow_rate_kg_s": 0.03111764534225778,
+        "isp_vacuum_s": 229.99999999999994,
+        "thrust_to_configured_landing_weight": 0.24886514558998238
+      },
+      {
+        "throttle": 0.5,
+        "vacuum_thrust_N": 199.97961751,
+        "sea_level_net_thrust_N": 149.31711751,
+        "mass_flow_rate_kg_s": 0.08866193836524862,
+        "isp_vacuum_s": 229.99999999999997,
+        "thrust_to_configured_landing_weight": 1.9032635700009688
+      },
+      {
+        "throttle": 1.0,
+        "vacuum_thrust_N": 350.67809573,
+        "sea_level_net_thrust_N": 300.01559573,
+        "mass_flow_rate_kg_s": 0.1554748433704813,
+        "isp_vacuum_s": 229.99999999999997,
+        "thrust_to_configured_landing_weight": 3.8241345889014084
+      }
+    ]
+  },
+  "vehicle_300N": {
+    "name": "100 m hop demonstrator (placeholder)",
+    "vehicle_config": "data/vehicles/vehicle_300N_hop_100m.json",
+    "configured_landing_mass_kg": 8.0,
+    "weight_at_configured_landing_mass_N": 78.4532,
+    "rocket_dry_mass_kg": 5.0,
+    "motor_dry_mass_kg": 2.5,
+    "propellant_initial_mass_kg": 2.0,
+    "propellant_residual_mass_kg": 0.3,
+    "usable_propellant_kg": 1.7,
+    "inert_plus_residual_mass_kg": 7.8,
+    "initial_vehicle_mass_no_gear_kg": 9.5,
+    "config_name": "100 m hop demonstrator (placeholder)"
+  },
+  "configured_cases": [
+    {
+      "engine": "250 N validated engine (placeholder)",
+      "feasible": true,
+      "can_throttle_below_weight": true,
+      "can_support_weight": true,
+      "landing_mass_kg": 10.0,
+      "weight_N": 98.06649999999999,
+      "min_throttle_thrust_N": 50.03985947999999,
+      "max_throttle_thrust_N": 249.98367682,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 5.1026456006893275,
+      "max_hover_mass_kg": 25.491240823318872,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Feasible: weight 98.1 N lies within throttle range [50.0, 250.0] N at 101325 Pa.",
+      "label": "validated_250N",
+      "vehicle_config": "data/vehicles/vehicle_250N_validated.json"
+    },
+    {
+      "engine": "300 N throttleable engine (placeholder)",
+      "feasible": true,
+      "can_throttle_below_weight": true,
+      "can_support_weight": true,
+      "landing_mass_kg": 8.0,
+      "weight_N": 78.4532,
+      "min_throttle_thrust_N": 19.524267040000005,
+      "max_throttle_thrust_N": 300.01559573,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 1.990921164719859,
+      "max_hover_mass_kg": 30.593076711211268,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Feasible: weight 78.5 N lies within throttle range [19.5, 300.0] N at 101325 Pa.",
+      "label": "hop_300N",
+      "vehicle_config": "data/vehicles/vehicle_300N_hop_100m.json"
+    },
+    {
+      "engine": "2.5 kN Prayag landing engine (placeholder)",
+      "feasible": true,
+      "can_throttle_below_weight": true,
+      "can_support_weight": true,
+      "landing_mass_kg": 95.0,
+      "weight_N": 931.6317499999999,
+      "min_throttle_thrust_N": 338.43153442000005,
+      "max_throttle_thrust_N": 2500.3831209699997,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 34.510412263107185,
+      "max_hover_mass_kg": 254.96812071094612,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Feasible: weight 931.6 N lies within throttle range [338.4, 2500.4] N at 101325 Pa.",
+      "label": "sounding_2500N",
+      "vehicle_config": "data/vehicles/vehicle_2500N_sounding_40km.json"
+    }
+  ],
+  "extra_checks": [
+    {
+      "engine": "2.5 kN Prayag landing engine (placeholder)",
+      "feasible": false,
+      "can_throttle_below_weight": false,
+      "can_support_weight": true,
+      "landing_mass_kg": 25.0,
+      "weight_N": 245.16625,
+      "min_throttle_thrust_N": 338.43153442000005,
+      "max_throttle_thrust_N": 2500.3831209699997,
+      "min_throttle": 0.2,
+      "max_throttle": 1.0,
+      "min_hover_mass_kg": 34.510412263107185,
+      "max_hover_mass_kg": 254.96812071094612,
+      "ambient_pressure_Pa": 101325.0,
+      "message": "Infeasible: minimum throttle thrust 338.4 N exceeds landing weight 245.2 N; vehicle cannot throttle below its own weight (minimum hoverable mass is 34.5 kg).",
+      "label": "sounding_2500N_25kg_check",
+      "vehicle_config": "data/vehicles/vehicle_2500N_sounding_40km.json",
+      "note": "Oversized-engine check: T_min exceeds the 25 kg landing weight, so steady low-thrust descent is infeasible without ballast or hoverslam."
+    }
+  ],
+  "checks": {
+    "configured_cases_feasible": true,
+    "sounding_25kg_flagged_infeasible": true,
+    "three_configured_cases": true
+  },
+  "all_checks_passed": true
+}

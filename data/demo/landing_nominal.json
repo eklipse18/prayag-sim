@@ -1,0 +1,240 @@
+{
+  "schema": "prayag.demo_landing_nominal/1",
+  "data_status": "SYNTHETIC PLACEHOLDERS - engine maps, hot-fire CSVs, vehicle mass properties and landing-gear geometry are not qualified Prayag data.",
+  "scenario": {
+    "simulation_mode": "6 DOF",
+    "solver": "DOP853",
+    "rtol": 1e-09,
+    "atol": 1e-11,
+    "max_time_step_s": 0.02,
+    "controller_rate_hz": 50.0,
+    "initial_clearance_m": 10.0,
+    "initial_vz_m_s": -1.2,
+    "target_vz_m_s": -1.2,
+    "throttle_base": 0.38,
+    "throttle_gain": 0.15,
+    "max_time_s": 12.0,
+    "continue_after_touchdown": true,
+    "gear": {
+      "n_legs": 4,
+      "leg_length_m": 0.7,
+      "foot_radius_m": 0.2,
+      "mount_position_body_m": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "leg_mass_kg": 0.0
+    },
+    "initial_state": [
+      0.0,
+      0.0,
+      0.0,
+      511.0131578947368,
+      0.0,
+      0.0,
+      -1.2,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "observed_variable_count": 470
+  },
+  "landing": {
+    "outcome": "touchdown",
+    "success": true,
+    "criteria_passed": true,
+    "stable": true,
+    "tip_over": false,
+    "touchdown_time_s": 9.398655034074885,
+    "touchdown_state": [
+      0.006753907857131524,
+      -9.383406855785116e-07,
+      500.997918943318,
+      0.0013945670194483665,
+      -2.9291587557204097e-07,
+      -1.0038398730079767,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "touchdown_position": [
+      0.006753907857131524,
+      -9.383406855785116e-07,
+      500.997918943318
+    ],
+    "touchdown_velocity": [
+      0.0013945670194483665,
+      -2.9291587557204097e-07,
+      -1.0038398730079767
+    ],
+    "sink_rate_m_s": 1.0038398730079767,
+    "lateral_speed_m_s": 0.0013945670502104985,
+    "tilt_deg": 0.0,
+    "miss_distance_m": 0.006753907922314767,
+    "support_polygon_margin_m": 0.14142135623730948,
+    "first_contact_leg": 0,
+    "contact_leg_indices": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "foot_heights_m": [
+      5.684341886080802e-14,
+      5.684341886080802e-14,
+      5.684341886080802e-14,
+      5.684341886080802e-14
+    ],
+    "foot_impact_velocities_m_s": [
+      1.0038408416964955,
+      1.0038408416964955,
+      1.0038408416964955,
+      1.0038408416964955
+    ],
+    "engine_on_at_touchdown": true,
+    "engine_on_at_contact": true,
+    "propellant_remaining_kg": 1.4257004457808604,
+    "body_impact_time_s": null,
+    "body_impact_state": null,
+    "pad": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "height_m": 0.5,
+      "surface_altitude_m": 500.5
+    },
+    "criteria": {
+      "max_sink_rate_m_s": 2.0,
+      "max_lateral_speed_m_s": 0.5,
+      "max_tilt_deg": 8.0,
+      "max_miss_distance_m": 0.5
+    },
+    "criteria_margins": {
+      "sink_rate": 0.9961601269920233,
+      "lateral_speed": 0.4986054329497895,
+      "tilt_deg": 8.0,
+      "miss_distance": 0.4932460920776852
+    },
+    "criteria_results": {
+      "sink_rate": true,
+      "lateral_speed": true,
+      "tilt_deg": true,
+      "miss_distance": true
+    },
+    "event": {
+      "kind": "touchdown",
+      "time_s": 9.398655034074885,
+      "state": [
+        0.006753907857131524,
+        -9.383406855785116e-07,
+        500.997918943318,
+        0.0013945670194483665,
+        -2.9291587557204097e-07,
+        -1.0038398730079767,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "first_contact_leg": 0,
+      "contact_leg_indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "foot_heights_m": [
+        5.684341886080802e-14,
+        5.684341886080802e-14,
+        5.684341886080802e-14,
+        5.684341886080802e-14
+      ],
+      "body_altitude_m": 500.65000000000003
+    },
+    "t_final_s": 12.0,
+    "propellant_exhausted": false,
+    "exhaustion_time_s": null
+  },
+  "cutoff": {
+    "one_ulp_before_contact": {
+      "time_s": 9.398655034074883,
+      "net_thrust_N": 87.61836970276659,
+      "engine_on": 1.0,
+      "throttle": 0.35060102214486255,
+      "mass_flow_rate_kg_s": 0.06000507650181079,
+      "propellant_mass_kg": 1.4257004457808604,
+      "vehicle_mass_kg": 8.92570044578086,
+      "z_m": 500.997918943318
+    },
+    "at_contact": {
+      "time_s": 9.398655034074885,
+      "net_thrust_N": 0.0,
+      "engine_on": 0.0,
+      "throttle": 0.0,
+      "mass_flow_rate_kg_s": 0.0,
+      "propellant_mass_kg": 1.4257004457808604,
+      "vehicle_mass_kg": 8.92570044578086,
+      "z_m": 500.997918943318
+    },
+    "after_contact_0p1_s": {
+      "time_s": 9.498655034074885,
+      "net_thrust_N": 0.0,
+      "engine_on": 0.0,
+      "throttle": 0.0,
+      "mass_flow_rate_kg_s": 0.0,
+      "propellant_mass_kg": 1.4257004457808604,
+      "vehicle_mass_kg": 8.92570044578086,
+      "z_m": 500.997918943318
+    },
+    "final_time": {
+      "time_s": 12.0,
+      "net_thrust_N": 0.0,
+      "engine_on": 0.0,
+      "throttle": 0.0,
+      "mass_flow_rate_kg_s": 0.0,
+      "propellant_mass_kg": 1.4257004457808604,
+      "vehicle_mass_kg": 8.92570044578086,
+      "z_m": 500.997918943318
+    },
+    "post_contact_tick_count": 0,
+    "last_control_tick_s": 9.38,
+    "control_tick_count": 470,
+    "frozen_altitude": true,
+    "frozen_propellant": true
+  },
+  "touchdown_event_is_result_event": true,
+  "artifacts": {
+    "final_approach_plot": "data/demo/landing_final_approach.png",
+    "throttle_plot": "data/demo/landing_throttle.png",
+    "support_polygon_plot": "data/demo/landing_support_polygon.png",
+    "print_summary": "data/demo/landing_nominal_print.txt"
+  },
+  "checks": {
+    "outcome_touchdown": true,
+    "success_true": true,
+    "all_criteria_pass": true,
+    "stable_polygon": true,
+    "engine_on_at_contact": true,
+    "net_thrust_positive_one_ulp_before": true,
+    "net_thrust_zero_at_contact": true,
+    "engine_off_at_contact": true,
+    "net_thrust_zero_after": true,
+    "zero_post_contact_ticks": true,
+    "state_frozen_after_contact": true,
+    "propellant_frozen_after_contact": true,
+    "touchdown_before_max_time": true,
+    "event_matches_result": true
+  },
+  "all_checks_passed": true
+}

@@ -1,0 +1,725 @@
+{
+  "schema": "prayag.demo_landing_variants/1",
+  "data_status": "SYNTHETIC PLACEHOLDERS - engine maps, hot-fire CSVs, vehicle mass properties and landing-gear geometry are not qualified Prayag data.",
+  "variants": [
+    {
+      "name": "freefall_10m_analytic",
+      "description": "Drag-free unpowered drop from 10 m minimum foot clearance",
+      "landing": {
+        "outcome": "touchdown",
+        "success": false,
+        "criteria_passed": false,
+        "stable": true,
+        "tip_over": false,
+        "touchdown_time_s": 1.4280869812290322,
+        "touchdown_state": [
+          0.0,
+          0.0,
+          500.5131578947368,
+          0.0,
+          0.0,
+          -14.004749194469687,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "touchdown_position": [
+          0.0,
+          0.0,
+          500.5131578947368
+        ],
+        "touchdown_velocity": [
+          0.0,
+          0.0,
+          -14.004749194469687
+        ],
+        "sink_rate_m_s": 14.004749194469687,
+        "lateral_speed_m_s": 0.0,
+        "tilt_deg": 0.0,
+        "miss_distance_m": 0.0,
+        "support_polygon_margin_m": 0.14142135623730948,
+        "first_contact_leg": 0,
+        "contact_leg_indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "foot_heights_m": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot_impact_velocities_m_s": [
+          14.004749194469687,
+          14.004749194469687,
+          14.004749194469687,
+          14.004749194469687
+        ],
+        "engine_on_at_touchdown": false,
+        "engine_on_at_contact": false,
+        "propellant_remaining_kg": 2.0,
+        "body_impact_time_s": null,
+        "body_impact_state": null,
+        "pad": {
+          "x_m": 0.0,
+          "y_m": 0.0,
+          "height_m": 0.0,
+          "surface_altitude_m": 500.0
+        },
+        "criteria": {
+          "max_sink_rate_m_s": 2.0,
+          "max_lateral_speed_m_s": 0.5,
+          "max_tilt_deg": 8.0,
+          "max_miss_distance_m": 0.5
+        },
+        "criteria_margins": {
+          "sink_rate": -12.004749194469687,
+          "lateral_speed": 0.5,
+          "tilt_deg": 8.0,
+          "miss_distance": 0.5
+        },
+        "criteria_results": {
+          "sink_rate": false,
+          "lateral_speed": true,
+          "tilt_deg": true,
+          "miss_distance": true
+        },
+        "event": {
+          "kind": "touchdown",
+          "time_s": 1.4280869812290322,
+          "state": [
+            0.0,
+            0.0,
+            500.5131578947368,
+            0.0,
+            0.0,
+            -14.004749194469687,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "first_contact_leg": 0,
+          "contact_leg_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "foot_heights_m": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "body_altitude_m": 500.15
+        },
+        "t_final_s": 1.4280869812290322,
+        "propellant_exhausted": false,
+        "exhaustion_time_s": null,
+        "expected": {
+          "analytic_touchdown_time_s": 1.4280869812290344,
+          "analytic_impact_speed_m_s": 14.00474919446971
+        },
+        "observed": {
+          "touchdown_time_error_s": 2.220446049250313e-15,
+          "sink_rate_error_m_s": 2.3092638912203256e-14
+        }
+      },
+      "checks": {
+        "outcome_touchdown": true,
+        "analytic_time": true,
+        "analytic_speed": true,
+        "sink_criterion_fails": true,
+        "success_false": true,
+        "stable": true
+      },
+      "all_checks_passed": true
+    },
+    {
+      "name": "offpad_2p5m",
+      "description": "Controlled vertical descent starting 2.5 m off the pad centre",
+      "landing": {
+        "outcome": "touchdown",
+        "success": false,
+        "criteria_passed": false,
+        "stable": true,
+        "tip_over": false,
+        "touchdown_time_s": 5.474970745918383,
+        "touchdown_state": [
+          2.5,
+          0.0,
+          501.00444945351956,
+          0.0,
+          0.0,
+          -1.0397674303459683,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "touchdown_position": [
+          2.5,
+          0.0,
+          501.00444945351956
+        ],
+        "touchdown_velocity": [
+          0.0,
+          0.0,
+          -1.0397674303459683
+        ],
+        "sink_rate_m_s": 1.0397674303459683,
+        "lateral_speed_m_s": 0.0,
+        "tilt_deg": 0.0,
+        "miss_distance_m": 2.5,
+        "support_polygon_margin_m": 0.14142135623730948,
+        "first_contact_leg": 0,
+        "contact_leg_indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "foot_heights_m": [
+          1.1368683772161603e-13,
+          1.1368683772161603e-13,
+          1.1368683772161603e-13,
+          1.1368683772161603e-13
+        ],
+        "foot_impact_velocities_m_s": [
+          1.0397674303459683,
+          1.0397674303459683,
+          1.0397674303459683,
+          1.0397674303459683
+        ],
+        "engine_on_at_touchdown": true,
+        "engine_on_at_contact": true,
+        "propellant_remaining_kg": 1.6630828448512252,
+        "body_impact_time_s": null,
+        "body_impact_state": null,
+        "pad": {
+          "x_m": 0.0,
+          "y_m": 0.0,
+          "height_m": 0.5,
+          "surface_altitude_m": 500.5
+        },
+        "criteria": {
+          "max_sink_rate_m_s": 2.0,
+          "max_lateral_speed_m_s": 0.5,
+          "max_tilt_deg": 8.0,
+          "max_miss_distance_m": 0.5
+        },
+        "criteria_margins": {
+          "sink_rate": 0.9602325696540317,
+          "lateral_speed": 0.5,
+          "tilt_deg": 8.0,
+          "miss_distance": -2.0
+        },
+        "criteria_results": {
+          "sink_rate": true,
+          "lateral_speed": true,
+          "tilt_deg": true,
+          "miss_distance": false
+        },
+        "event": {
+          "kind": "touchdown",
+          "time_s": 5.474970745918383,
+          "state": [
+            2.5,
+            0.0,
+            501.00444945351956,
+            0.0,
+            0.0,
+            -1.0397674303459683,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "first_contact_leg": 0,
+          "contact_leg_indices": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "foot_heights_m": [
+            1.1368683772161603e-13,
+            1.1368683772161603e-13,
+            1.1368683772161603e-13,
+            1.1368683772161603e-13
+          ],
+          "body_altitude_m": 500.6500000000001
+        },
+        "t_final_s": 5.474970745918383,
+        "propellant_exhausted": false,
+        "exhaustion_time_s": null
+      },
+      "checks": {
+        "outcome_touchdown": true,
+        "miss_distance_2p5": true,
+        "miss_criterion_fails": true,
+        "other_criteria_pass": true,
+        "stable": true,
+        "success_false": true
+      },
+      "all_checks_passed": true
+    },
+    {
+      "name": "tilt_10deg_three_leg",
+      "description": "Unpowered 10 degree tilted drop on a three-leg layout",
+      "landing": {
+        "outcome": "touchdown",
+        "success": false,
+        "criteria_passed": false,
+        "stable": true,
+        "tip_over": false,
+        "touchdown_time_s": 0.6386599137724892,
+        "touchdown_state": [
+          5.9286592022561374e-05,
+          -4.1053853886800604e-10,
+          501.06722502082965,
+          0.00027848902394022305,
+          -2.5712497681818403e-09,
+          -6.263114235141635,
+          0.9961946980917455,
+          0.0,
+          0.08715574274765817,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "touchdown_position": [
+          5.9286592022561374e-05,
+          -4.1053853886800604e-10,
+          501.06722502082965
+        ],
+        "touchdown_velocity": [
+          0.00027848902394022305,
+          -2.5712497681818403e-09,
+          -6.263114235141635
+        ],
+        "sink_rate_m_s": 6.263114235141635,
+        "lateral_speed_m_s": 0.00027848902395209306,
+        "tilt_deg": 10.0,
+        "miss_distance_m": 5.928659202398279e-05,
+        "support_polygon_margin_m": 0.11024882202618225,
+        "first_contact_leg": 0,
+        "contact_leg_indices": [
+          0
+        ],
+        "foot_heights_m": [
+          5.115907697472721e-13,
+          0.10418890660065472,
+          0.10418890660065472
+        ],
+        "foot_impact_velocities_m_s": [
+          6.263114241333135,
+          6.263114241333135,
+          6.263114241333135
+        ],
+        "engine_on_at_touchdown": false,
+        "engine_on_at_contact": false,
+        "propellant_remaining_kg": 2.0,
+        "body_impact_time_s": null,
+        "body_impact_state": null,
+        "pad": {
+          "x_m": 0.0,
+          "y_m": 0.0,
+          "height_m": 0.0,
+          "surface_altitude_m": 500.0
+        },
+        "criteria": {
+          "max_sink_rate_m_s": 2.0,
+          "max_lateral_speed_m_s": 0.5,
+          "max_tilt_deg": 8.0,
+          "max_miss_distance_m": 0.5
+        },
+        "criteria_margins": {
+          "sink_rate": -4.263114235141635,
+          "lateral_speed": 0.4997215109760479,
+          "tilt_deg": -2.0,
+          "miss_distance": 0.499940713407976
+        },
+        "criteria_results": {
+          "sink_rate": false,
+          "lateral_speed": true,
+          "tilt_deg": false,
+          "miss_distance": true
+        },
+        "event": {
+          "kind": "touchdown",
+          "time_s": 0.6386599137724892,
+          "state": [
+            5.9286592022561374e-05,
+            -4.1053853886800604e-10,
+            501.06722502082965,
+            0.00027848902394022305,
+            -2.5712497681818403e-09,
+            -6.263114235141635,
+            0.9961946980917455,
+            0.0,
+            0.08715574274765817,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "first_contact_leg": 0,
+          "contact_leg_indices": [
+            0
+          ],
+          "foot_heights_m": [
+            5.115907697472721e-13,
+            0.10418890660065472,
+            0.10418890660065472
+          ],
+          "body_altitude_m": 500.7088246981758
+        },
+        "t_final_s": 0.6386599137724892,
+        "propellant_exhausted": false,
+        "exhaustion_time_s": null,
+        "expected": {
+          "lowest_leg_index": 0
+        }
+      },
+      "checks": {
+        "outcome_touchdown": true,
+        "lowest_leg_first": true,
+        "lowest_leg_at_surface": true,
+        "other_legs_above_surface": true,
+        "tilt_about_10deg": true,
+        "tilt_criterion_fails": true,
+        "success_false": true
+      },
+      "all_checks_passed": true
+    },
+    {
+      "name": "body_impact_short_legs",
+      "description": "Unpowered drop with legs shortened so the airframe capsule hits first",
+      "landing": {
+        "outcome": "body_impact",
+        "success": false,
+        "criteria_passed": false,
+        "stable": true,
+        "tip_over": false,
+        "touchdown_time_s": null,
+        "touchdown_state": null,
+        "touchdown_position": null,
+        "touchdown_velocity": null,
+        "sink_rate_m_s": 6.104528646832619,
+        "lateral_speed_m_s": 0.0,
+        "tilt_deg": 0.0,
+        "miss_distance_m": 0.0,
+        "support_polygon_margin_m": 0.14142135623730948,
+        "first_contact_leg": null,
+        "contact_leg_indices": [],
+        "foot_heights_m": [
+          0.10000000000002274,
+          0.10000000000002274,
+          0.10000000000002274,
+          0.10000000000002274
+        ],
+        "foot_impact_velocities_m_s": [
+          6.104528646832619,
+          6.104528646832619,
+          6.104528646832619,
+          6.104528646832619
+        ],
+        "engine_on_at_touchdown": false,
+        "engine_on_at_contact": false,
+        "propellant_remaining_kg": 2.0,
+        "body_impact_time_s": 0.6224886833763431,
+        "body_impact_state": [
+          0.0,
+          0.0,
+          500.36315789473684,
+          0.0,
+          0.0,
+          -6.104528646832619,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "pad": {
+          "x_m": 0.0,
+          "y_m": 0.0,
+          "height_m": 0.0,
+          "surface_altitude_m": 500.0
+        },
+        "criteria": {
+          "max_sink_rate_m_s": 2.0,
+          "max_lateral_speed_m_s": 0.5,
+          "max_tilt_deg": 8.0,
+          "max_miss_distance_m": 0.5
+        },
+        "criteria_margins": {
+          "sink_rate": -4.104528646832619,
+          "lateral_speed": 0.5,
+          "tilt_deg": 8.0,
+          "miss_distance": 0.5
+        },
+        "criteria_results": {
+          "sink_rate": false,
+          "lateral_speed": true,
+          "tilt_deg": true,
+          "miss_distance": true
+        },
+        "event": {
+          "kind": "body_impact",
+          "time_s": 0.6224886833763431,
+          "state": [
+            0.0,
+            0.0,
+            500.36315789473684,
+            0.0,
+            0.0,
+            -6.104528646832619,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "first_contact_leg": null,
+          "contact_leg_indices": [],
+          "foot_heights_m": [
+            0.10000000000002274,
+            0.10000000000002274,
+            0.10000000000002274,
+            0.10000000000002274
+          ],
+          "body_altitude_m": 500.0
+        },
+        "t_final_s": 0.6224886833763431,
+        "propellant_exhausted": false,
+        "exhaustion_time_s": null,
+        "geometry": {
+          "airframe_aft_body_m": 0.0,
+          "body_foot_tie_leg_length_m": 0.55,
+          "short_leg_length_m": 0.45000000000000007
+        }
+      },
+      "checks": {
+        "outcome_body_impact": true,
+        "body_impact_time_present": true,
+        "touchdown_time_is_none": true,
+        "touchdown_position_is_none": true,
+        "first_contact_leg_is_none": true,
+        "contact_leg_indices_empty": true,
+        "feet_above_surface_at_body_impact": true,
+        "success_false": true
+      },
+      "all_checks_passed": true
+    },
+    {
+      "name": "static_tipover_boundary",
+      "description": "Unpowered 0.2 m drop on a triangular footprint with CoM on its boundary",
+      "landing": {
+        "outcome": "touchdown",
+        "success": false,
+        "criteria_passed": true,
+        "stable": false,
+        "tip_over": true,
+        "touchdown_time_s": 0.20196199771025647,
+        "touchdown_state": [
+          0.0,
+          0.0,
+          500.71315789473687,
+          0.0,
+          0.0,
+          -1.9805706248452863,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "touchdown_position": [
+          0.0,
+          0.0,
+          500.71315789473687
+        ],
+        "touchdown_velocity": [
+          0.0,
+          0.0,
+          -1.9805706248452863
+        ],
+        "sink_rate_m_s": 1.9805706248452863,
+        "lateral_speed_m_s": 0.0,
+        "tilt_deg": 0.0,
+        "miss_distance_m": 0.0,
+        "support_polygon_margin_m": 0.0,
+        "first_contact_leg": 0,
+        "contact_leg_indices": [
+          0,
+          1,
+          2
+        ],
+        "foot_heights_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "foot_impact_velocities_m_s": [
+          1.9805706248452863,
+          1.9805706248452863,
+          1.9805706248452863
+        ],
+        "engine_on_at_touchdown": false,
+        "engine_on_at_contact": false,
+        "propellant_remaining_kg": 2.0,
+        "body_impact_time_s": null,
+        "body_impact_state": null,
+        "pad": {
+          "x_m": 0.0,
+          "y_m": 0.0,
+          "height_m": 0.0,
+          "surface_altitude_m": 500.0
+        },
+        "criteria": {
+          "max_sink_rate_m_s": 2.0,
+          "max_lateral_speed_m_s": 0.5,
+          "max_tilt_deg": 8.0,
+          "max_miss_distance_m": 0.5
+        },
+        "criteria_margins": {
+          "sink_rate": 0.019429375154713657,
+          "lateral_speed": 0.5,
+          "tilt_deg": 8.0,
+          "miss_distance": 0.5
+        },
+        "criteria_results": {
+          "sink_rate": true,
+          "lateral_speed": true,
+          "tilt_deg": true,
+          "miss_distance": true
+        },
+        "event": {
+          "kind": "touchdown",
+          "time_s": 0.20196199771025647,
+          "state": [
+            0.0,
+            0.0,
+            500.71315789473687,
+            0.0,
+            0.0,
+            -1.9805706248452863,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "first_contact_leg": 0,
+          "contact_leg_indices": [
+            0,
+            1,
+            2
+          ],
+          "foot_heights_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "body_altitude_m": 500.35
+        },
+        "t_final_s": 0.20196199771025647,
+        "propellant_exhausted": false,
+        "exhaustion_time_s": null
+      },
+      "checks": {
+        "outcome_touchdown": true,
+        "margin_zero": true,
+        "unstable": true,
+        "tip_over_true": true,
+        "all_criteria_pass": true,
+        "success_false": true
+      },
+      "all_checks_passed": true
+    }
+  ],
+  "gear_mass_check": {
+    "description": "Static composition of a synthetic 0.8 kg landing gear with the 300 N hop vehicle",
+    "massless_gear": {
+      "leg_mass_kg": 0.0,
+      "gear_mass_kg": 0.0,
+      "gear_center_of_mass_body_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "gear_inertia_components_kg_m2": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rocket_dry_mass_kg": 7.5,
+      "rocket_dry_center_of_mass_m": 0.25,
+      "rocket_dry_I11_kg_m2": 0.3875,
+      "rocket_dry_I33_kg_m2": 0.09,
+      "initial_total_mass_kg": 9.5,
+      "initial_com_body_z_m": 0.31315789473684214
+    },
+    "massive_gear": {
+      "leg_mass_kg": 0.8,
+      "gear_mass_kg": 0.8,
+      "gear_center_of_mass_body_m": [
+        -9.184850993605149e-18,
+        6.938893903907228e-18,
+        -0.19999999999999996
+      ],
+      "gear_inertia_components_kg_m2": [
+        0.016000000000000004,
+        0.016000000000000004,
+        0.03200000000000001,
+        -9.797174393178825e-19,
+        0.0,
+        0.0
+      ],
+      "rocket_dry_mass_kg": 8.3,
+      "rocket_dry_center_of_mass_m": 0.20662650602409638,
+      "rocket_dry_I11_kg_m2": 0.5498855421686747,
+      "rocket_dry_I33_kg_m2": 0.12200000000000001,
+      "initial_total_mass_kg": 10.3,
+      "initial_com_body_z_m": 0.2733009708737864
+    },
+    "checks": {
+      "dry_mass_increase_0p8kg": true,
+      "dry_com_moves": true,
+      "dry_I11_changes": true,
+      "initial_total_mass_increase_0p8kg": true
+    },
+    "all_checks_passed": true
+  },
+  "all_checks_passed": true
+}

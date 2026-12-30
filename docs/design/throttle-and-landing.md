@@ -312,6 +312,7 @@ the required 2.5 kN / 20% floor light-landing-mass case.
 - Demo output: `data/hotfire/fitted/demo_throttle_core_summary.*` and
   `demo_throttle_core_trajectory.png`.
 - End-to-end demo: `scripts/demo_throttle_core.py`.
+- Full WP1–WP5 extension demo (synthetic placeholders): `scripts/demo_prayag_extensions.py` → `data/demo/`; plan and report in `docs/demo/`.
 - Phase 1 validation summary: `docs/validation/phase1-validation.md`.
 
 The demo verifies 3-DOF and 6-DOF scripted flights with a 100% burn, coast and

@@ -1,0 +1,28 @@
+
+Landing Summary
+
+Outcome: touchdown
+Success: True
+Touchdown time: 9.399 s
+Touchdown position - x: 0.007 m | y: -0.000 m | z: 500.998 m
+Touchdown velocity - vx: 0.001 m/s | vy: -0.000 m/s | vz: -1.004 m/s
+Pad centre - x: 0.000 m | y: 0.000 m | height: 0.500 m
+Miss distance: 0.007 m
+Sink rate: 1.004 m/s
+Lateral speed: 0.001 m/s
+Tilt angle: 0.000 deg
+Support polygon margin: 0.141 m
+Tip over: False
+First contact leg: 0
+Contact legs: [0, 1, 2, 3]
+Foot clearances at contact (m): [0.0000, 0.0000, 0.0000, 0.0000]
+Foot impact speeds (m/s): [1.004, 1.004, 1.004, 1.004]
+Engine on at contact: True
+Propellant remaining: 1.426 kg
+
+Landing Criteria Checks
+
+sink_rate: pass=True | limit=2.000 | margin=0.996
+lateral_speed: pass=True | limit=0.500 | margin=0.499
+tilt_deg: pass=True | limit=8.000 | margin=8.000
+miss_distance: pass=True | limit=0.500 | margin=0.493

@@ -8,7 +8,7 @@
 | 3 DOF | 5.500 | 111.03 | 111.03 | True | 0.000e+00 | 0.000000% |
 | 6 DOF | 5.500 | 111.03 | 111.03 | True | 2.842e-14 | 0.000000% |
 
-3-DOF sizing benchmark (5 runs): median 0.0092 s, max 0.0096 s (target < 0.2 s).
+3-DOF sizing benchmark (5 runs): median 0.0091 s, max 0.0092 s (target < 0.2 s).
 
 Summary JSON: `/home/vivaan/workingfolder/projects/prayag_aerospace/prayag-sim/data/hotfire/fitted/demo_throttle_core_summary.json`
 Trajectory plot: `/home/vivaan/workingfolder/projects/prayag_aerospace/prayag-sim/data/hotfire/fitted/demo_throttle_core_trajectory.png`

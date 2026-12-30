@@ -1,0 +1,30 @@
+{
+  "schema": "prayag.demo_manifest/1",
+  "generated_at_utc": "2026-12-30T10:38:35.985183+00:00",
+  "data_status": "SYNTHETIC PLACEHOLDERS - engine maps, hot-fire CSVs, vehicle mass properties and landing-gear geometry are not qualified Prayag data.",
+  "git_commit": "661cb8e72adf462074a4ea3a68c90978da3c885f",
+  "git_branch": "prayag/throttle-core",
+  "git_dirty": true,
+  "python_version": "3.12.16",
+  "numpy_version": "2.5.5",
+  "vehicle_config": "data/vehicles/vehicle_300N_hop_100m.json",
+  "vehicle_config_sha256": "c66229989476a4da526d3a069b9e1bdcdff31c978a1e0651cf744f42fd0fa2a2",
+  "engine_config": "data/hotfire/fitted/engine_300N_throttleable_map.json",
+  "engine_config_sha256": "6a680d532aca924bb26614935dad0b38d489a896b7775d4c68e124901e930905",
+  "artifacts": {
+    "engine_feasibility": "data/demo/engine_feasibility.json",
+    "scripted_summary_json": "data/demo/scripted/demo_throttle_core_summary.json",
+    "scripted_summary_markdown": "data/demo/scripted/demo_throttle_core_summary.md",
+    "scripted_trajectory_plot": "data/demo/scripted/demo_throttle_core_trajectory.png",
+    "control_json": "data/demo/control_tvc_rcs.json",
+    "control_plot": "data/demo/control_tvc_rcs.png",
+    "landing_nominal_json": "data/demo/landing_nominal.json",
+    "landing_final_approach_plot": "data/demo/landing_final_approach.png",
+    "landing_throttle_plot": "data/demo/landing_throttle.png",
+    "landing_support_polygon_plot": "data/demo/landing_support_polygon.png",
+    "landing_print_summary": "data/demo/landing_nominal_print.txt",
+    "landing_variants_json": "data/demo/landing_variants.json",
+    "summary_markdown": "data/demo/demo_summary.md"
+  },
+  "verification": {}
+}

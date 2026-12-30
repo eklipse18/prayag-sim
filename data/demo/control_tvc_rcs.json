@@ -1,0 +1,127 @@
+{
+  "schema": "prayag.demo_control_tvc_rcs/1",
+  "data_status": "SYNTHETIC PLACEHOLDERS - engine maps, hot-fire CSVs, vehicle mass properties and landing-gear geometry are not qualified Prayag data.",
+  "controller": {
+    "rate_hz": 50.0,
+    "tick_count": 60,
+    "smallest_tick_s": 0.0,
+    "largest_tick_s": 1.18,
+    "max_grid_error_s": 1.4210854715202004e-16,
+    "engine_on_transitions": [
+      {
+        "time_s": 0.08003999999999999,
+        "to": "on"
+      },
+      {
+        "time_s": 0.8100599999999999,
+        "to": "off"
+      }
+    ]
+  },
+  "actuators": {
+    "throttle": {
+      "limits": [
+        0.2,
+        1.0
+      ],
+      "tau_s": 0.08,
+      "max_rate_per_s": 2.5,
+      "initial_value": 0.2
+    },
+    "gimbal_x": {
+      "limits": [
+        -0.12,
+        0.12
+      ],
+      "tau_s": 0.04,
+      "max_rate_rad_s": 0.8
+    },
+    "gimbal_y": {
+      "limits": [
+        -0.12,
+        0.12
+      ],
+      "tau_s": 0.04,
+      "max_rate_rad_s": 0.8
+    },
+    "rcs": {
+      "limits": [
+        -2.0,
+        2.0
+      ],
+      "tau_s": 0.02,
+      "max_rate_nm_s": 20.0
+    }
+  },
+  "rcs": {
+    "max_torque_nm": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "deadband_nm": 0.05
+  },
+  "actuated_flight": {
+    "t_final_s": 1.2,
+    "final_altitude_m": 1000.3814819063414,
+    "final_vertical_velocity_m_s": -1.8529542223804394,
+    "max_tilt_deg": 89.42412064224979,
+    "final_tilt_deg": 89.42412064224979,
+    "max_angular_rate_rad_s": 2.4780499162851406,
+    "final_angular_rate_rad_s": 2.324829165407344,
+    "solution_rows": 406,
+    "max_commanded_throttle": 1.25,
+    "max_achieved_throttle": 0.687600518585904,
+    "max_abs_throttle_tracking_error": 1.05,
+    "throttle_saturation_ticks": 14,
+    "max_commanded_gimbal_rad": 0.06986187098997902,
+    "max_achieved_gimbal_rad": 0.06794446845418242,
+    "max_abs_gimbal_tracking_error_rad": 0.024261226388505325,
+    "max_commanded_rcs_nm": 1.0,
+    "max_achieved_rcs_nm": 0.9999995010827686,
+    "max_applied_rcs_nm": 0.5,
+    "rcs_clip_ticks": 34
+  },
+  "axial_baseline": {
+    "t_final_s": 1.2,
+    "final_altitude_m": 1001.1714023722211,
+    "final_vertical_velocity_m_s": -0.27678828775378295,
+    "max_tilt_deg": 0.0,
+    "final_tilt_deg": 0.0,
+    "max_angular_rate_rad_s": 0.0,
+    "final_angular_rate_rad_s": 0.0,
+    "solution_rows": 378
+  },
+  "rcs_coast_hold": {
+    "with_rcs": {
+      "initial_omega_rad_s": 0.5385164807134505,
+      "final_omega_rad_s": 0.0005485151615043715,
+      "max_omega_rad_s": 0.5385164807134505,
+      "final_tilt_deg": 0.00721338529968903,
+      "max_tilt_deg": 2.699527409646625,
+      "commanded_rcs_nonzero_ticks": 40
+    },
+    "without_rcs": {
+      "initial_omega_rad_s": 0.5385164807134505,
+      "final_omega_rad_s": 0.5385164807134504,
+      "max_omega_rad_s": 0.5385164807134507,
+      "final_tilt_deg": 57.28196001964847,
+      "max_tilt_deg": 57.28196001964847
+    }
+  },
+  "checks": {
+    "controller_ticks_on_grid": true,
+    "engine_ignition_transition_observed": true,
+    "engine_shutdown_transition_observed": true,
+    "throttle_saturation_observed": true,
+    "rcs_clipping_observed": true,
+    "active_control_excites_attitude": true,
+    "axial_baseline_stays_upright": true,
+    "rcs_hold_reduces_rate": true,
+    "rcs_hold_stays_near_vertical": true
+  },
+  "all_checks_passed": true,
+  "artifacts": {
+    "control_plot": "data/demo/control_tvc_rcs.png"
+  }
+}

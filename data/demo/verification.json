@@ -1,0 +1,18 @@
+{
+  "date_utc": "2026-12-24",
+  "git_commit": "661cb8e72adf462074a4ea3a68c90978da3c885f",
+  "git_branch": "prayag/throttle-core",
+  "python_version": "3.12.16",
+  "focused_wp_tests": "247 passed in 5.72s",
+  "full_suite": "3157 passed, 62 skipped in 135.60s",
+  "golden_regression": "1 passed in 1.10s (legacy v1.14.0 golden outputs unchanged)",
+  "doctests": "47 passed, 1 skipped in 1.09s",
+  "ruff": "ruff check clean; ruff format --check clean (391 files already formatted)",
+  "commands": {
+    "focused_wp_tests": ".venv/bin/python -m pytest tests/unit/motors/test_engine_model.py tests/unit/motors/test_throttleable_motor.py tests/unit/motors/test_throttle_profile.py tests/unit/motors/test_tank.py tests/unit/motors/test_tank_geometry.py tests/unit/control/test_tvc.py tests/unit/control/test_rcs.py tests/unit/rocket/test_landing_gear.py tests/unit/simulation/test_landing.py tests/integration/simulation/test_throttle_core.py tests/integration/simulation/test_tvc_rcs.py tests/integration/simulation/test_touchdown.py tests/integration/simulation/test_feasibility_configs.py -q --disable-warnings",
+    "full_suite": ".venv/bin/python -m pytest tests -q --disable-warnings",
+    "golden_regression": ".venv/bin/python -m pytest tests/regression -q --disable-warnings",
+    "doctests": ".venv/bin/python -m pytest rocketpy --doctest-modules -q --disable-warnings",
+    "ruff": ".venv/bin/ruff check . && .venv/bin/ruff format --check ."
+  }
+}
